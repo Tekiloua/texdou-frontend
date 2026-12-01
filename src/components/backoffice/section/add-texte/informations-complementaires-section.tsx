@@ -1,5 +1,11 @@
+import { useFieldArray } from "react-hook-form"
 import { useCallback, useState } from "react"
-import type { UseFormGetValues, UseFormRegister, UseFormSetValue } from "react-hook-form"
+import type {
+  Control,
+  UseFormGetValues,
+  UseFormRegister,
+  UseFormSetValue,
+} from "react-hook-form"
 import { BookOpen, Link2, Plus, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -23,6 +29,7 @@ import { useDocumentAnalysis } from "./editor/useDocumentAnalysis"
 import { decodeTitle } from "@/hooks/decode-html"
 
 interface InformationsComplementairesSectionProps {
+  control: Control<TexteFormValues>
   register: UseFormRegister<TexteFormValues>
   // Nécessaires pour appliquer la suggestion de préremplissage (numéro,
   // date, signataires) sans écraser une saisie déjà faite par l'utilisateur
@@ -55,10 +62,15 @@ const EMPTY_LIEN_UTILE_FORM: LienUtileFormState = {
 // section (voir MotsClesResumeSection, qui les regroupe avec le résumé).
 export function InformationsComplementairesSection({
   register,
+  control,
   setValue,
   getValues,
   currentTexteId,
 }: InformationsComplementairesSectionProps) {
+  const { fields, append, remove, move, replace } = useFieldArray({
+    control,
+    name: "signataires",
+  })
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const references = useAddTexteStore((s) => s.references)
@@ -91,10 +103,9 @@ export function InformationsComplementairesSection({
   // réponse backend.
   const hasAdminSuggestion = Boolean(
     metadata &&
-      (metadata.numero ||
-        metadata.date_mise_en_vigueur ||
-        metadata.nom_signataire ||
-        metadata.titre_signataire)
+    (metadata.numero ||
+      metadata.date_mise_en_vigueur ||
+      metadata.signataires?.length)
   )
 
   const adminPreview = metadata
@@ -102,8 +113,9 @@ export function InformationsComplementairesSection({
         metadata.numero && `Numéro : ${metadata.numero}`,
         metadata.date_mise_en_vigueur &&
           `Date : ${metadata.date_mise_en_vigueur}`,
-        metadata.nom_signataire && `Signataire : ${metadata.nom_signataire}`,
-        metadata.titre_signataire && `Titre : ${metadata.titre_signataire}`,
+        metadata.signataires
+          ?.map((s) => [s.nom, s.titre].filter(Boolean).join(" — "))
+          .join(" ; "),
       ]
         .filter(Boolean)
         .join(" · ")
@@ -115,11 +127,11 @@ export function InformationsComplementairesSection({
   const handleInsertMetadata = useCallback(() => {
     if (!metadata) return
 
-    const fieldsToFill: Array<[keyof TexteFormValues, string | undefined]> = [
+    const fieldsToFill: Array<
+      ["numero" | "dateMiseEnVigueur", string | undefined]
+    > = [
       ["numero", metadata.numero],
       ["dateMiseEnVigueur", metadata.date_mise_en_vigueur],
-      ["nomSignataire", metadata.nom_signataire],
-      ["titreSignataire", metadata.titre_signataire],
     ]
 
     for (const [field, suggestedValue] of fieldsToFill) {
@@ -133,8 +145,19 @@ export function InformationsComplementairesSection({
       })
     }
 
+    if (
+      metadata.signataires?.length &&
+      !getValues("signataires").some((s) => s.nom.trim() || s.titre.trim())
+    ) {
+      replace(
+        metadata.signataires.map((s) => ({
+          nom: s.nom ?? "",
+          titre: s.titre ?? "",
+        }))
+      )
+    }
     resolveCombinedAdminMetadata()
-  }, [metadata, getValues, setValue, resolveCombinedAdminMetadata])
+  }, [metadata, getValues, setValue, replace, resolveCombinedAdminMetadata])
 
   const handleIgnoreMetadata = useCallback(() => {
     resolveCombinedAdminMetadata()
@@ -216,24 +239,76 @@ export function InformationsComplementairesSection({
           />
         </div>
 
-        <div>
-          <FieldLabel htmlFor="nomSignataire">Nom du signataire</FieldLabel>
-          <Input
-            id="nomSignataire"
-            {...register("nomSignataire")}
-            placeholder="Ex. Jean-Baptiste Rakoto"
-            className="border-slate-300 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
-          />
-        </div>
-
-        <div>
-          <FieldLabel htmlFor="titreSignataire">Titre du signataire</FieldLabel>
-          <Input
-            id="titreSignataire"
-            {...register("titreSignataire")}
-            placeholder="Ex. Directeur Général des Douanes"
-            className="border-slate-300 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
-          />
+        <div className="col-span-full space-y-2">
+          <FieldLabel>Signataires (au moins un)</FieldLabel>
+          {fields.map((field, i) => (
+            <div
+              key={field.id}
+              className="space-y-2 rounded-md border border-slate-200 p-3"
+            >
+              <div className="flex items-center gap-2">
+                <span className="mr-auto text-xs font-medium">
+                  Signataire {i + 1}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={i === 0}
+                  onClick={() => move(i, i - 1)}
+                  aria-label="Monter"
+                >
+                  ↑
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={i === fields.length - 1}
+                  onClick={() => move(i, i + 1)}
+                  aria-label="Descendre"
+                >
+                  ↓
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={fields.length <= 1}
+                  onClick={() => remove(i)}
+                  aria-label="Supprimer"
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor={`signataire-nom-${i}`}>Nom</Label>
+                  <Input
+                    id={`signataire-nom-${i}`}
+                    {...register(`signataires.${i}.nom`)}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor={`signataire-titre-${i}`}>
+                    Titre / fonction
+                  </Label>
+                  <Input
+                    id={`signataire-titre-${i}`}
+                    {...register(`signataires.${i}.titre`)}
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => append({ nom: "", titre: "" })}
+          >
+            <Plus className="size-4" /> Ajouter un signataire
+          </Button>
         </div>
       </div>
 
@@ -246,7 +321,7 @@ export function InformationsComplementairesSection({
             variant="outline"
             size="sm"
             onClick={() => setDialogOpen(true)}
-            className="h-7 gap-1.5 text-xs border border-b-4 border-slate-400 font-medium text-slate-600 hover:border-cyan-700 hover:text-cyan-700"
+            className="h-7 gap-1.5 border border-b-4 border-slate-400 text-xs font-medium text-slate-600 hover:border-cyan-700 hover:text-cyan-700"
           >
             <Link2 className="h-3.5 w-3.5" />
             Associer une référence
@@ -264,11 +339,13 @@ export function InformationsComplementairesSection({
                 key={ref.id}
                 className="flex items-center gap-1.5 rounded-full border border-slate-400 bg-slate-50 py-2 pr-1 pl-2.5 text-xs font-medium text-slate-700"
               >
-                <span className="max-w-52 truncate">{decodeTitle(ref.titre)}</span>
+                <span className="max-w-52 truncate">
+                  {decodeTitle(ref.titre)}
+                </span>
                 <button
                   type="button"
                   onClick={() => removeReference(ref.id)}
-                  className="flex h-4 w-4 items-center justify-center rounded-full text-slate-50 bg-red-400 transition-colors hover:bg-red-200 hover:text-red-700"
+                  className="flex h-4 w-4 items-center justify-center rounded-full bg-red-400 text-slate-50 transition-colors hover:bg-red-200 hover:text-red-700"
                   aria-label={`Retirer ${ref.titre}`}
                 >
                   <X className="h-3 w-3" />
@@ -291,7 +368,7 @@ export function InformationsComplementairesSection({
             variant="outline"
             size="sm"
             onClick={() => setLienDialogOpen(true)}
-            className="h-7 gap-1.5 text-xs border border-b-4 border-slate-400 font-medium text-slate-600 hover:border-cyan-700 hover:text-cyan-700"
+            className="h-7 gap-1.5 border border-b-4 border-slate-400 text-xs font-medium text-slate-600 hover:border-cyan-700 hover:text-cyan-700"
           >
             <Plus className="h-3.5 w-3.5" />
             Ajouter lien utile
@@ -321,7 +398,7 @@ export function InformationsComplementairesSection({
                 <button
                   type="button"
                   onClick={() => removeLienUtile(lien.id)}
-                  className="flex h-4 w-4 items-center justify-center rounded-full text-slate-50 bg-red-400 transition-colors hover:bg-red-200 hover:text-red-700"
+                  className="flex h-4 w-4 items-center justify-center rounded-full bg-red-400 text-slate-50 transition-colors hover:bg-red-200 hover:text-red-700"
                   aria-label={`Retirer ${lien.titre}`}
                 >
                   <X className="h-3 w-3" />

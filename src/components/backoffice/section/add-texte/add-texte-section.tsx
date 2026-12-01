@@ -61,6 +61,7 @@ export const AddTexteSection = () => {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setValue,
@@ -72,8 +73,7 @@ export const AddTexteSection = () => {
       titre: "",
       numero: "",
       dateMiseEnVigueur: "",
-      nomSignataire: "",
-      titreSignataire: "",
+      signataires: [{ nom: "", titre: "" }],
       motsCles: "",
     },
   })
@@ -182,8 +182,7 @@ export const AddTexteSection = () => {
       dateMiseEnVigueur: existingTexte.date_mise_en_vigueur
         ? String(existingTexte.date_mise_en_vigueur).slice(0, 10)
         : "",
-      nomSignataire: existingTexte.signataire_nom ?? "",
-      titreSignataire: existingTexte.signataire_titre ?? "",
+      signataires: existingTexte.signataires?.length ? existingTexte.signataires.map(s => ({ nom: s.nom ?? "", titre: s.titre ?? "" })) : [{ nom: "", titre: "" }],
       motsCles: existingTexte.mots_cles ?? "",
     })
 
@@ -492,8 +491,7 @@ export const AddTexteSection = () => {
         titre: values.titre || "vide",
         numero: values.numero || "vide",
         date_mise_en_vigueur: values.dateMiseEnVigueur || null,
-        signataire_nom: values.nomSignataire || "vide",
-        signataire_titre: values.titreSignataire || "vide",
+        signataires: values.signataires,
         resume: resumeHtml || "vide",
         mots_cles: values.motsCles || "vide",
         contenu_html: documentHtml || "vide",
@@ -544,8 +542,7 @@ export const AddTexteSection = () => {
       titre: values.titre || "vide",
       numero: values.numero || "vide",
       date_mise_en_vigueur: values.dateMiseEnVigueur || null,
-      signataire_nom: values.nomSignataire || "vide",
-      signataire_titre: values.titreSignataire || "vide",
+      signataires: values.signataires,
       resume: resumeHtml || "vide",
       mots_cles: values.motsCles || "vide",
       contenu_html: documentHtml || "vide",
@@ -575,6 +572,9 @@ export const AddTexteSection = () => {
   // En mode édition, on demande toujours confirmation avant d'enregistrer.
   // En mode création on publie directement (comportement inchangé).
   const onSubmit = handleSubmit((values) => {
+    if (!values.signataires.length || values.signataires.some(s => !s.nom.trim() || s.nom.trim().toLowerCase() === "vide")) {
+      toast.error("Renseignez le nom de chaque signataire (au moins un)."); return
+    }
     if (isEditMode) {
       setPendingValues(values)
       setSaveDialogOpen(true)
@@ -612,8 +612,7 @@ export const AddTexteSection = () => {
       titre: "",
       numero: "",
       dateMiseEnVigueur: "",
-      nomSignataire: "",
-      titreSignataire: "",
+      signataires: [{ nom: "", titre: "" }],
       motsCles: "",
     })
     resetStore()
@@ -711,6 +710,7 @@ export const AddTexteSection = () => {
             register={register}
             setValue={setValue}
             getValues={getValues}
+            control={control}
             currentTexteId={id}
           />
 

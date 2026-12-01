@@ -16,6 +16,8 @@ import {
   CalendarRange,
   Gauge,
   RotateCcw,
+  User,
+  Users,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -193,6 +195,8 @@ export const ConsommationSection = () => {
   const [dateDebut, setDateDebut] = useState("")
   const [dateFin, setDateFin] = useState("")
   const [activePreset, setActivePreset] = useState<PresetKey>("all")
+  // false = consommation totale (tous les utilisateurs) ; true = "mes consommations"
+  const [onlyMine, setOnlyMine] = useState(false)
 
   const dateError = Boolean(dateDebut && dateFin && dateDebut > dateFin)
 
@@ -202,9 +206,9 @@ export const ConsommationSection = () => {
     isError,
     error,
   } = useQuery({
-    queryKey: ["consommations", dateDebut, dateFin],
+    queryKey: ["consommations", dateDebut, dateFin, onlyMine],
     queryFn: () =>
-      fetchConsommations(dateDebut || undefined, dateFin || undefined),
+      fetchConsommations(dateDebut || undefined, dateFin || undefined, onlyMine),
     enabled: !dateError,
   })
 
@@ -267,7 +271,9 @@ export const ConsommationSection = () => {
             Consommation
           </h2>
           <p className="text-sm text-muted-foreground">
-            Suivi des tokens utilisés par les appels au modèle
+            {onlyMine
+              ? "Suivi de vos tokens utilisés par les appels au modèle"
+              : "Suivi des tokens utilisés par tous les utilisateurs"}
           </p>
         </div>
       </div>
@@ -278,7 +284,7 @@ export const ConsommationSection = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2 text-sm font-medium tracking-wide text-muted-foreground uppercase">
               <CalendarRange className="h-4 w-4" />
-              Filtrer par période
+              Filtres
             </CardTitle>
             {hasFilter && (
               <button
@@ -292,6 +298,34 @@ export const ConsommationSection = () => {
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
+          {/* Portée : tous les utilisateurs / mes consommations */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setOnlyMine(false)}
+              aria-pressed={!onlyMine}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                !onlyMine
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-b-foreground/20 bg-transparent text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+              }`}
+            >
+              <Users className="h-3 w-3" />
+              Tous les utilisateurs
+            </button>
+            <button
+              onClick={() => setOnlyMine(true)}
+              aria-pressed={onlyMine}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                onlyMine
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-b-foreground/20 bg-transparent text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+              }`}
+            >
+              <User className="h-3 w-3" />
+              Mes consommations
+            </button>
+          </div>
+
           {/* Presets rapides */}
           <div className="flex flex-wrap gap-2">
             {presets.map((p) => (
@@ -376,7 +410,7 @@ export const ConsommationSection = () => {
           <Card className="relative overflow-hidden border border-b-foreground/20 shadow-sm rounded-xl">
             <CardHeader>
               <CardTitle className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Total tokens
+                {onlyMine ? "Mes tokens" : "Total tokens"}
               </CardTitle>
             </CardHeader>
             <CardContent>

@@ -5,7 +5,7 @@ import api, { fetchMe } from "@/api/api"
 import { useAuthStore } from "@/store/useAuthStore"
 import type { UserRole } from "@/store/useAuthStore"
 import { useState } from "react"
-import { Loader2 } from "lucide-react"
+import { AlertCircle, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
@@ -28,6 +28,55 @@ type LoginFormValues = z.infer<typeof loginSchema>
 
 type LoginResponse = {
   role: UserRole
+}
+
+// ─── Messages d'erreur de connexion ───────────────────────────────────────────
+
+type LoginErrorInfo = { title: string; description: string }
+
+// Transforme une erreur axios en message lisible. Utilisé à la fois pour le
+// bandeau affiché dans le formulaire et pour le toast.
+function getLoginErrorInfo(err: unknown): LoginErrorInfo {
+  const e = err as {
+    response?: { status?: number; data?: { detail?: unknown } }
+  }
+  const status = e?.response?.status
+  const detail = e?.response?.data?.detail
+
+  if (status === 401 || status === 400 || status === 404) {
+    return {
+      title: "Identifiants incorrects",
+      description:
+        typeof detail === "string" && detail
+          ? detail
+          : "Identifiant ou mot de passe invalide.",
+    }
+  }
+  if (status === 403) {
+    return {
+      title: "Accès refusé",
+      description:
+        typeof detail === "string" && detail
+          ? detail
+          : "Votre compte n'est pas autorisé à se connecter.",
+    }
+  }
+  if (status === 422) {
+    return {
+      title: "Données invalides",
+      description: "Veuillez vérifier les informations saisies.",
+    }
+  }
+  if (!status) {
+    return {
+      title: "Serveur inaccessible",
+      description: "Impossible de contacter le serveur. Réessayez plus tard.",
+    }
+  }
+  return {
+    title: "Erreur inattendue",
+    description: `Une erreur est survenue (${status}). Veuillez réessayer.`,
+  }
 }
 
 // ─── Composant champ de saisie ────────────────────────────────────────────────
@@ -136,29 +185,15 @@ export function LoginForm({
       navigate("/douane/backoffice", { replace: true })
     },
 
-    onError: (err: any) => {
-      const status = err?.response?.status
-
-      if (status === 401) {
-        toast.error("Identifiants incorrects", {
-          description: "Identifiant ou mot de passe invalide.",
-        })
-      } else if (status === 422) {
-        toast.error("Données invalides", {
-          description: "Veuillez vérifier les informations saisies.",
-        })
-      } else if (status === 0 || !status) {
-        toast.error("Serveur inaccessible", {
-          description:
-            "Impossible de contacter le serveur. Réessayez plus tard.",
-        })
-      } else {
-        toast.error("Erreur inattendue", {
-          description: `Une erreur est survenue (${status}). Veuillez réessayer.`,
-        })
-      }
+    onError: (err) => {
+      const { title, description } = getLoginErrorInfo(err)
+      toast.error(title, { description })
     },
   })
+
+  // Erreur affichée dans le formulaire (en plus du toast) : réinitialisée
+  // automatiquement par react-query à chaque nouvelle tentative.
+  const loginError = mutation.isError ? getLoginErrorInfo(mutation.error) : null
 
   const onSubmit = (values: LoginFormValues) => {
     mutation.mutate(values)
@@ -270,6 +305,20 @@ export function LoginForm({
                 })}
               />
             </div>
+
+            {/* Erreur de connexion */}
+            {loginError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-[10px] border border-[#F5C2C2] bg-[#FEE8E8] px-3.5 py-3 text-[#B42323]"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <div className="text-[12.5px] leading-snug">
+                  <p className="font-bold">{loginError.title}</p>
+                  <p className="font-medium">{loginError.description}</p>
+                </div>
+              </div>
+            )}
 
             {/* Bouton submit */}
             <button

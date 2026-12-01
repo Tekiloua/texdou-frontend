@@ -168,7 +168,7 @@ function ChatPanel({
 
   // Purement décoratif pour le moment : aucun endpoint backend ne consomme
   // encore ce choix (le modèle utilisé est fixé côté serveur).
-  const [selectedModel, setSelectedModel] = useState<string>("Sonnet 5")
+  const [selectedModel, setSelectedModel] = useState<string>("Modele 1")
   const [selectedEffort, setSelectedEffort] = useState<string>("Faible")
 
   const title =

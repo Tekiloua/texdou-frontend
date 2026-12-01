@@ -70,8 +70,7 @@ export interface MetadataSuggestion {
   titre?: string
   numero?: string
   date_mise_en_vigueur?: string
-  nom_signataire?: string
-  titre_signataire?: string
+  signataires?: { nom: string | null; titre: string | null }[]
   // Nom textuel plutôt qu'id : le matching avec les catégories/statuts/
   // thèmes déjà chargés (fetchCategories/fetchStatuts/fetchThemes) se fait
   // côté frontend (titre-classification-section.tsx), le backend n'a pas à
@@ -517,8 +516,7 @@ class AnalysisStore {
       const hasAdminSuggestion = Boolean(
         data.numero ||
           data.date_mise_en_vigueur ||
-          data.nom_signataire ||
-          data.titre_signataire
+          data.signataires?.length
       )
       const hasTitreSuggestion = Boolean(
         data.titre ||

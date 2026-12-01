@@ -322,8 +322,7 @@ export interface TexteCreatePayload {
   titre: string
   numero?: string | null
   date_mise_en_vigueur?: string | null
-  signataire_nom?: string | null
-  signataire_titre?: string | null
+  signataires: { nom: string; titre: string }[]
   resume?: string | null
   mots_cles?: string | null
   contenu_html?: string | null
@@ -674,8 +673,14 @@ export interface Consommation {
   created_at: string
 }
 
-export const fetchConsommations = (dateDebut?: string, dateFin?: string) => {
-  const params: Record<string, string> = {}
+// mine = false (défaut) → consommation TOTALE de tous les utilisateurs
+// mine = true            → uniquement les consommations de l'utilisateur connecté
+export const fetchConsommations = (
+  dateDebut?: string,
+  dateFin?: string,
+  mine: boolean = false
+) => {
+  const params: Record<string, string | boolean> = { mine }
   if (dateDebut) params.date_debut = dateDebut
   if (dateFin) params.date_fin = dateFin
 

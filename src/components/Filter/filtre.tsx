@@ -1,10 +1,5 @@
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from "@/components/ui/input-otp"
 import { Toaster } from "sonner"
-import { Search, X, Check, CalendarIcon, ChevronDown } from "lucide-react"
+import { Search, X, Check, ChevronDown } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,23 +9,9 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Calendar } from "@/components/ui/calendar"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
 import { format } from "date-fns"
-import { fr } from "date-fns/locale"
 import type { CategorieType, StatutType, ThemeType } from "@/types"
 import { useFiltre } from "@/store/useFiltre"
-import { useState } from "react"
-import { REGEXP_ONLY_DIGITS } from "input-otp"
 
 type FiltreProps = {
   dataCategories: CategorieType[]
@@ -102,6 +83,48 @@ const SelectTrigger = ({
   </button>
 )
 
+// Champ date natif (<input type="date">) avec bouton d'effacement
+const DateInput = ({
+  value,
+  onChange,
+  min,
+  max,
+}: {
+  value: Date | undefined
+  onChange: (date: Date | undefined) => void
+  min?: Date
+  max?: Date
+}) => (
+  <div
+    className="flex items-center gap-2 rounded-md border px-3 transition-colors"
+    style={{
+      height: 38,
+      borderColor: value ? "#22d3ee" : "rgba(255,255,255,0.12)",
+      background: value ? "rgba(34,211,238,0.08)" : "rgba(255,255,255,0.05)",
+    }}
+  >
+    <input
+      type="date"
+      value={value ? format(value, "yyyy-MM-dd") : ""}
+      min={min ? format(min, "yyyy-MM-dd") : undefined}
+      max={max ? format(max, "yyyy-MM-dd") : undefined}
+      onChange={(e) => {
+        if (!e.target.value) return onChange(undefined)
+        // "T00:00:00" => minuit en heure locale (évite le décalage UTC)
+        const d = new Date(e.target.value + "T00:00:00")
+        if (!isNaN(d.getTime())) onChange(d)
+      }}
+      className="flex-1 bg-transparent text-[12.5px] font-medium outline-none"
+      style={{ color: value ? "#22d3ee" : "#cbd5e1", colorScheme: "dark" }}
+    />
+    {value && (
+      <button type="button" onClick={() => onChange(undefined)}>
+        <X className="size-3 text-[#22d3ee] transition-colors hover:text-white" />
+      </button>
+    )}
+  </div>
+)
+
 export const Filtre = ({
   dataCategories,
   dataStatuts,
@@ -115,6 +138,7 @@ export const Filtre = ({
     date_fin,
     mots_cles,
     theme,
+    tri,
     updateAnnee,
     updateCategorie,
     updateDateDebut,
@@ -122,26 +146,8 @@ export const Filtre = ({
     updateMotsCles,
     updateTheme,
     updateStatut,
+    updateTri,
   } = useFiltre()
-  const currentYear = new Date().getFullYear()
-
-  const [yearOptDebut, setYearOptDebut] = useState<number>(currentYear)
-  const [monthDebut, setMonthDebut] = useState(new Date())
-  const [yearOptFin, setYearOptFin] = useState<number>(currentYear)
-  const [monthFin, setMonthFin] = useState(new Date())
-
-  const goToYearDebut = (year: number) => {
-    setMonthDebut(new Date(year, 0, 1))
-  }
-
-  const goToYearFin = (year: number) => {
-    setMonthFin(new Date(year, 0, 1))
-  }
-  // const [annee, setAnnee] = useState<string | undefined>(undefined)
-  const [tempDateDebut, setTempDateDebut] = useState<Date | undefined>()
-  const [tempDateFin, setTempDateFin] = useState<Date | undefined>()
-  const [afficherPar, setAfficherPar] = useState<string>("recent")
-
   // Variable pour savoir s'il y a un filtre afin d'afficher le boutton "Réinitialiser les filtres"
   const hasFilters =
     (categorie && categorie !== "toutes_les_categories") ||
@@ -207,18 +213,6 @@ export const Filtre = ({
 
   const labelStyle =
     "mb-1.5 block text-[11px] font-semibold uppercase tracking-widest text-slate-400"
-
-  const handleValidateDebut = () => {
-    if (!tempDateDebut) return
-    updateDateDebut(tempDateDebut)
-    setTempDateDebut(undefined)
-  }
-
-  const handleValidateFin = () => {
-    if (!tempDateFin) return
-    updateDateFin(tempDateFin)
-    setTempDateFin(undefined)
-  }
 
   // useEffect(() => {
   //   if (!docTrouver && docTrouver != 0) return
@@ -485,221 +479,21 @@ export const Filtre = ({
         {/* Du */}
         <div>
           <label className={labelStyle}>Du :</label>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <button
-                className="flex w-full items-center justify-between gap-2 rounded-md border px-3 text-left text-[12.5px] font-medium transition-colors"
-                style={{
-                  ...inputStyle,
-                  borderColor: date_debut
-                    ? "#22d3ee"
-                    : "rgba(255,255,255,0.12)",
-                  background: date_debut
-                    ? "rgba(34,211,238,0.08)"
-                    : "rgba(255,255,255,0.05)",
-                  color: date_debut ? "#22d3ee" : "#64748b",
-                }}
-              >
-                <span className="truncate">
-                  {date_debut
-                    ? format(date_debut, "dd / MM / yyyy", { locale: fr })
-                    : "Date de début"}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {date_debut && (
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        updateDateDebut(undefined)
-                      }}
-                      className="flex items-center rounded p-0.5 transition-colors"
-                    >
-                      <X className="size-3 text-[#22d3ee] hover:text-white" />
-                    </span>
-                  )}
-                </div>
-              </button>
-            </AlertDialogTrigger>
-            <AlertDialogContent className="flex flex-col rounded-sm border border-blue-400 backdrop-blur-[700px]">
-              <AlertDialogHeader className="pb-0">
-                <AlertDialogTitle className="flex w-full items-center justify-between text-sm font-semibold">
-                  <span className="flex items-center gap-2">
-                    <CalendarIcon className="size-4" />
-                    Date de début
-                  </span>
-                  <div className="flex gap-1">
-                    {tempDateDebut && (
-                      <AlertDialogAction>
-                        <span onClick={handleValidateDebut}>
-                          <Check className="size-4" />
-                        </span>
-                      </AlertDialogAction>
-                    )}
-                    <AlertDialogCancel
-                      onClick={() => {
-                        //pour effacer le tempDateDebut
-                        setTempDateDebut(undefined)
-                      }}
-                      className="transition-colors"
-                    >
-                      <X className="size-4" />
-                    </AlertDialogCancel>
-                  </div>
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  date de reference au texte
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <div className="flex flex-col gap-2">
-                <div className="px-auto flex w-full justify-center">
-                  <InputOTP
-                    maxLength={4}
-                    pattern={REGEXP_ONLY_DIGITS}
-                    value={yearOptDebut.toString()}
-                    onChange={(value) => {
-                      setYearOptDebut(Number(value))
-
-                      if (value.length === 4) {
-                        const year = Number(value)
-
-                        if (!isNaN(year) && year >= 1900 && year <= 2100) {
-                          goToYearDebut(year)
-                        }
-                      }
-                    }}
-                    defaultValue={new Date().getFullYear().toString()}
-                  >
-                    <InputOTPGroup>
-                      <InputOTPSlot index={0} />
-                      <InputOTPSlot index={1} />
-                      <InputOTPSlot index={2} />
-                      <InputOTPSlot index={3} />
-                    </InputOTPGroup>
-                  </InputOTP>
-                </div>
-                <Calendar
-                  className="w-full bg-transparent"
-                  mode="single"
-                  selected={date_debut}
-                  month={monthDebut}
-                  onMonthChange={setMonthDebut}
-                  onSelect={(date) => {
-                    setTempDateDebut(date ?? undefined)
-                  }}
-                  locale={fr}
-                />
-              </div>
-            </AlertDialogContent>
-          </AlertDialog>
+          <DateInput
+            value={date_debut}
+            onChange={updateDateDebut}
+            max={date_fin}
+          />
         </div>
 
         {/* Au */}
         <div>
           <label className={labelStyle}>Au :</label>
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <button
-                className="flex w-full items-center justify-between gap-2 rounded-md border px-3 text-left text-[12.5px] font-medium transition-colors"
-                style={{
-                  ...inputStyle,
-                  borderColor: date_fin ? "#22d3ee" : "rgba(255,255,255,0.12)",
-                  background: date_fin
-                    ? "rgba(34,211,238,0.08)"
-                    : "rgba(255,255,255,0.05)",
-                  color: date_fin ? "#22d3ee" : "#64748b",
-                }}
-              >
-                <span className="truncate">
-                  {date_fin
-                    ? format(date_fin, "dd / MM / yyyy", { locale: fr })
-                    : "Date de fin"}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  {date_fin && (
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        updateDateFin(undefined)
-                      }}
-                      className="flex items-center rounded p-0.5 transition-colors"
-                    >
-                      <X className="size-3 text-[#22d3ee] hover:text-white" />
-                    </span>
-                  )}
-                </div>
-              </button>
-            </AlertDialogTrigger>
-            <AlertDialogContent className="flex flex-col rounded-sm border border-blue-400 backdrop-blur-[700px]">
-              <AlertDialogHeader className="pb-0">
-                <AlertDialogTitle className="flex w-full items-center justify-between text-sm font-semibold">
-                  <span className="flex items-center gap-2">
-                    <CalendarIcon className="size-4" />
-                    Date de Fin
-                  </span>
-                  <div className="flex gap-1">
-                    {tempDateFin && (
-                      <AlertDialogAction>
-                        <span onClick={handleValidateFin}>
-                          <Check className="size-4" />
-                        </span>
-                      </AlertDialogAction>
-                    )}
-                    <AlertDialogCancel
-                      onClick={() => {
-                        //pour effacer le tempDateFin
-                        setTempDateFin(undefined)
-                      }}
-                      className="transition-colors"
-                    >
-                      <X className="size-4" />
-                    </AlertDialogCancel>
-                  </div>
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  date de reference au texte
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <div className="flex flex-col gap-2">
-                <div className="px-auto flex w-full justify-center">
-                  <InputOTP
-                    maxLength={4}
-                    pattern={REGEXP_ONLY_DIGITS}
-                    value={yearOptFin.toString()}
-                    onChange={(value) => {
-                      setYearOptFin(Number(value))
-
-                      if (value.length === 4) {
-                        const year = Number(value)
-
-                        if (!isNaN(year) && year >= 1900 && year <= 2100) {
-                          goToYearFin(year)
-                        }
-                      }
-                    }}
-                    defaultValue={new Date().getFullYear().toString()}
-                  >
-                    <InputOTPGroup>
-                      <InputOTPSlot index={0} />
-                      <InputOTPSlot index={1} />
-                      <InputOTPSlot index={2} />
-                      <InputOTPSlot index={3} />
-                    </InputOTPGroup>
-                  </InputOTP>
-                </div>
-                <Calendar
-                  className="w-full bg-transparent"
-                  mode="single"
-                  selected={date_fin}
-                  month={monthFin}
-                  onMonthChange={setMonthFin}
-                  onSelect={(date) => {
-                    setTempDateFin(date ?? undefined)
-                  }}
-                  locale={fr}
-                />
-              </div>
-            </AlertDialogContent>
-          </AlertDialog>
+          <DateInput
+            value={date_fin}
+            onChange={updateDateFin}
+            min={date_debut}
+          />
         </div>
 
         {/* Année */}
@@ -785,13 +579,9 @@ export const Filtre = ({
                 <SelectTrigger
                   label="Plus récent au plus ancien"
                   value={
-                    afficherPar === "recent"
+                    tri === "recent"
                       ? "Plus récent au plus ancien"
-                      : afficherPar === "ancien"
-                        ? "Plus ancien au plus récent"
-                        : afficherPar === "az"
-                          ? "A → Z"
-                          : "Z → A"
+                      : "Plus ancien au plus récent"
                   }
                   active={false}
                 />
@@ -811,10 +601,10 @@ export const Filtre = ({
               ].map((opt) => (
                 <DropdownMenuItem
                   key={opt.value}
-                  onClick={() => setAfficherPar(opt.value)}
+                  onClick={() => updateTri(opt.value as "recent" | "ancien")}
                   className={menuItemBase}
                 >
-                  <CheckIcon visible={afficherPar === opt.value} />
+                  <CheckIcon visible={tri === opt.value} />
                   {opt.label}
                 </DropdownMenuItem>
               ))}

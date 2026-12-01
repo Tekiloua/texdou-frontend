@@ -50,6 +50,7 @@ const Texte = ({
   id,
   titre,
   resume,
+  signataires = [],
   date_mise_en_vigueur,
   statut_id,
   categorie_id,
@@ -120,6 +121,30 @@ const Texte = ({
         </p>
       </div>
 
+      {signataires.length > 0 && (
+        <div className="mx-4 mb-3 flex items-center gap-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
+          <div className="min-w-0 flex-1">
+            <span className="text-slate-400">Signataire : </span>
+            <span className="font-semibold">
+              {signataires[0].nom || "Nom non renseigné"}
+            </span>
+            {signataires[0].titre && (
+              <div className="truncate">{signataires[0].titre}</div>
+            )}
+          </div>
+          {signataires.length > 1 && (
+            <span
+              className="rounded bg-slate-100 px-2 py-1 font-semibold"
+              title={signataires
+                .slice(1)
+                .map((s) => [s.nom, s.titre].filter(Boolean).join(" — "))
+                .join("\n")}
+            >
+              +{signataires.length - 1}
+            </span>
+          )}
+        </div>
+      )}
       {/* ── Footer ── */}
       <div className="flex flex-row-reverse items-center justify-between border-t border-slate-100 px-4 py-2.5">
         {/* Status badge */}
@@ -152,7 +177,7 @@ const PAGES_PER_WINDOW = 10
 
 export const TexteDouaniere = () => {
   const location = useLocation()
-  const { updateCategorie, updateMotsCles, updateStatut } = useFiltre()
+  const { updateCategorie, updateMotsCles, updateStatut, tri } = useFiltre()
   const [currentPage, setCurrentPage] = useState<number>(0)
   const [pageWindow, setPageWindow] = useState<number>(0) // which group of 10 page buttons is visible
   const { user } = useAuthStore()
@@ -188,7 +213,23 @@ export const TexteDouaniere = () => {
   })
 
   const nbDocInPage = 6
-  const dataTextesFiltered = useFilteredTextes(dataTextes || [])
+  const textesFiltres = useFilteredTextes(dataTextes || [])
+
+  // Tri par date de mise en vigueur (les textes sans date vont toujours à la fin)
+  const toTime = (d: string | number | Date | null | undefined) => {
+    if (!d) return null
+    const time = new Date(d).getTime()
+    return isNaN(time) ? null : time
+  }
+
+  const dataTextesFiltered = [...textesFiltres].sort((a, b) => {
+    const ta = toTime(a.date_mise_en_vigueur)
+    const tb = toTime(b.date_mise_en_vigueur)
+    if (ta === null && tb === null) return 0
+    if (ta === null) return 1
+    if (tb === null) return -1
+    return tri === "recent" ? tb - ta : ta - tb
+  })
   const nbPage = Math.ceil(dataTextesFiltered.length / nbDocInPage)
 
   useEffect(() => {
@@ -197,6 +238,12 @@ export const TexteDouaniere = () => {
       setPageWindow(0)
     }
   }, [nbPage, currentPage])
+
+  // Retour à la première page quand l'ordre de tri change
+  useEffect(() => {
+    setCurrentPage(0)
+    setPageWindow(0)
+  }, [tri])
 
   useEffect(() => {
     updateCategorie(undefined)
@@ -301,6 +348,7 @@ export const TexteDouaniere = () => {
                 date_mise_en_vigueur={texte.date_mise_en_vigueur}
                 numero={texte.numero}
                 resume={texte.resume}
+                signataires={texte.signataires}
                 statut_id={texte.statut_id}
               />
             ))}

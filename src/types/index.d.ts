@@ -42,8 +42,7 @@ export type TexteType = {
   titre?: string
   numero?: string
   date_mise_en_vigueur?: Date | null
-  signataire_nom?: string
-  signataire_titre?: string
+  signataires?: { nom: string | null; titre: string | null; ordre?: number }[]
   resume?: string
   mots_cles?: string
   contenu_html?: string

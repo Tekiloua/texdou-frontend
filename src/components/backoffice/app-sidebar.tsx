@@ -83,7 +83,7 @@ const data = {
       title: "Code des douanes",
       url: "/douane/backoffice/code-des-douanes",
       icon: <Scale />,
-      accessibility: "admin,expert",
+      accessibility: "expert",
     },
     {
       title: "Historiques",

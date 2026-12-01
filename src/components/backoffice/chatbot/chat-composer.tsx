@@ -12,7 +12,7 @@ import {
 
 // Purement décoratif pour le moment : aucun endpoint backend ne consomme
 // encore ce choix (le modèle utilisé est fixé côté serveur).
-const MODELS = ["Sonnet 5", "Opus 4.8", "Haiku 4.5", "Fable 5"]
+const MODELS = ["Modele 1", "Modele 2", "Modele 3","Modele 4"]
 const EFFORTS = ["Faible", "Moyen", "Élevé"]
 
 interface ChatComposerProps {

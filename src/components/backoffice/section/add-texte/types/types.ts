@@ -14,8 +14,7 @@ export interface TexteFormValues {
   titre: string
   numero: string
   dateMiseEnVigueur: string
-  nomSignataire: string
-  titreSignataire: string
+  signataires: { nom: string; titre: string }[]
   motsCles: string
 }
 
