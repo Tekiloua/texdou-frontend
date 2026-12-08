@@ -1,8 +1,14 @@
 import { useMemo } from "react"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { Layers } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
+import { AlertCircle, Layers } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
-import { fetchThemes, flattenThemes , type ApiTheme, type ThemeRow} from "./types/theme-types"
+import {
+  fetchThemes,
+  flattenThemes,
+  type ApiTheme,
+  type ThemeRow,
+} from "./types/theme-types"
 import { ThemeFormCard } from "./theme-form-card"
 import { ThemeTableCard } from "./theme-table-card"
 
@@ -24,49 +30,47 @@ export const ThemeSection = () => {
     [dataThemes]
   )
 
-  // ---------- Render ----------
-
-  if (isLoadingThemes) {
-    return (
-      <div className="flex h-64 items-center justify-center text-sm text-slate-500">
-        Chargement des thèmes…
-      </div>
-    )
-  }
-
-  if (isErrorThemes) {
-    return (
-      <div className="flex h-64 items-center justify-center text-sm text-red-500">
-        Erreur lors du chargement des thèmes.
-      </div>
-    )
-  }
-
   return (
     <TooltipProvider delayDuration={150}>
-      <div className="w-full h-full flex flex-col items-center justify-center bg-slate-200 p-20 sm:p-8">
-        <div className="mx-auto max-w-7xl">
+      <div className="h-full w-full overflow-y-auto bg-background p-6 sm:p-8">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
           {/* En-tête */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-700 text-white shadow-sm">
-                <Layers className="h-5 w-5" />
-              </span>
-              <div>
-                <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-                  Thème de texte
-                </h1>
-                <p className="text-sm text-slate-500">
-                  Organisez les textes douaniers par thème
-                </p>
-              </div>
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Layers className="size-5" />
+            </span>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight">
+                Thème de texte
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                Organisez les textes douaniers par thème
+              </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 justify-center">
-            <ThemeFormCard flatRows={flatRows} />
-            <ThemeTableCard flatRows={flatRows} />
-          </div>
+          {isLoadingThemes ? (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <Skeleton className="h-96 rounded-xl lg:col-span-1" />
+              <Skeleton className="h-96 rounded-xl lg:col-span-2" />
+            </div>
+          ) : isErrorThemes ? (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            >
+              <AlertCircle className="size-4 shrink-0" />
+              Erreur lors du chargement des thèmes.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+              {/* Formulaire d'ajout */}
+              <ThemeFormCard flatRows={flatRows} />
+
+              {/* Liste des thèmes */}
+              <ThemeTableCard flatRows={flatRows} />
+            </div>
+          )}
         </div>
       </div>
     </TooltipProvider>

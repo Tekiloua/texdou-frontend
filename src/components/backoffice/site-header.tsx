@@ -4,6 +4,12 @@ import { Input } from "@/components/ui/input"
 import { History, Pencil, Settings } from "lucide-react"
 import { useChatbotHeaderStore } from "./store/useChatbotHeaderStore"
 
+// Classes partagées (tokens shadcn) — identiques à la page "Statut de texte".
+const INPUT =
+  "border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+const BTN_OUTLINE =
+  "border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground"
+
 export function SiteHeader() {
   const {
     title,
@@ -51,7 +57,7 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center justify-between gap-2 border-b bg-background border-b-foreground/20 py-8 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
+    <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center justify-between gap-2 border-b bg-background py-8 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
       <div className="flex w-full items-center justify-between gap-1 px-4 lg:gap-2 lg:px-6">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarTrigger className="-ml-1" />
@@ -76,7 +82,7 @@ export function SiteHeader() {
                       cancelTitleEdit()
                     }
                   }}
-                  className="h-8 max-w-60 border-cyan-300 px-2 text-sm font-semibold tracking-tight text-forground placeholder:text-foreground/50 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
+                  className={`h-8 max-w-60 px-2 text-sm font-semibold tracking-tight placeholder:text-muted-foreground ${INPUT}`}
                 />
               ) : (
                 <button
@@ -91,7 +97,7 @@ export function SiteHeader() {
                   {hasActiveConversation && (
                     <Pencil
                       size={12}
-                      className="ml-1 shrink-0 text-foreground/80 transition-opacity"
+                      className="ml-1 shrink-0 text-muted-foreground transition-opacity"
                     />
                   )}
                 </button>
@@ -106,16 +112,16 @@ export function SiteHeader() {
             <button
               onClick={onOpenHistory}
               aria-label="Options de la conversation"
-              className="flex items-center gap-1.5 rounded-lg border border-b-4 border-slate-400 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium ${BTN_OUTLINE}`}
             >
-              <History size={14} className="text-cyan-700" />
+              <History size={14} className="text-primary hover:text-white" />
               Conversation
             </button>
 
             {/* Mobile sidebar (paramètres du chatbot) toggle */}
             <button
               onClick={onOpenMobileSidebar}
-              className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:text-slate-600 md:hidden"
+              className={`rounded-md p-1.5 md:hidden ${BTN_OUTLINE}`}
             >
               <Settings size={16} />
             </button>

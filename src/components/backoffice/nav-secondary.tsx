@@ -27,7 +27,7 @@ export function NavSecondary({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={() => setSettingsOpen(true)}>
-              <GearIcon className="size-10" />
+              <GearIcon />
               <span>Paramètres</span>
             </SidebarMenuButton>
           </SidebarMenuItem>

@@ -6,7 +6,19 @@ import {
   fetchUsers,
   updateUserRequest,
 } from "@/api/api"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import {
   AlertDialog,
   AlertDialogContent,
@@ -18,42 +30,80 @@ import {
 } from "@/components/ui/alert-dialog"
 import {
   Pencil,
-  Trash2,
   Loader2,
   ShieldCheck,
   ShieldAlert,
   ShieldQuestion,
+  SearchX,
+  UserX,
 } from "lucide-react"
 import { UserHeader } from "./user-header"
 import { UserFiltre } from "./user-filtre"
 import { useUserStore } from "./store/user-store"
 import {
   EMPTY_FORM,
-  ROLE_BADGE_CLASS,
   ROLE_LABELS,
   type UserFormValues,
   type UserRole,
 } from "./types/user-types"
 
-// ─── Rôles : icônes + badge ───────────────────────────────────────────────────
+// ─── Rôles : variantes de Badge shadcn (plus de classes de couleur en dur) ───
+
+const ROLE_VARIANT: Record<UserRole, "default" | "secondary" | "outline"> = {
+  admin: "default",
+  expert: "secondary",
+  normal: "outline",
+}
 
 const ROLE_ICON: Record<UserRole, React.ReactNode> = {
-  normal: <ShieldQuestion className="h-3 w-3" />,
-  expert: <ShieldAlert className="h-3 w-3" />,
-  admin: <ShieldCheck className="h-3 w-3" />,
+  normal: <ShieldQuestion />,
+  expert: <ShieldAlert />,
+  admin: <ShieldCheck />,
 }
 
 function RoleBadge({ role }: { role: UserRole }) {
   return (
-    <span
-      className={[
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-        ROLE_BADGE_CLASS[role],
-      ].join(" ")}
-    >
+    <Badge variant={ROLE_VARIANT[role]} className="gap-1 [&>svg]:size-3">
       {ROLE_ICON[role]}
       {ROLE_LABELS[role]}
-    </span>
+    </Badge>
+  )
+}
+
+function EmptyState({
+  icon,
+  title,
+  description,
+}: {
+  icon: React.ReactNode
+  title: string
+  description?: string
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+      <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground [&>svg]:size-5">
+        {icon}
+      </div>
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      {description && (
+        <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
+      )}
+    </div>
+  )
+}
+
+function TableSkeleton() {
+  return (
+    <div className="divide-y">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="flex items-center gap-4 px-4 py-3">
+          <Skeleton className="size-4" />
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-20" />
+          <Skeleton className="h-5 w-16 rounded-full" />
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -71,17 +121,16 @@ export const Users = () => {
     queryFn: fetchUsers,
   })
 
-  // ── Filtre (recherche + rôle) & sélection : état partagé via zustand ──
   const search = useUserStore((s) => s.search)
   const roleFilter = useUserStore((s) => s.roleFilter)
   const selectedIds = useUserStore((s) => s.selectedIds)
   const toggleSelected = useUserStore((s) => s.toggleSelected)
-  const setSelectedIds = useUserStore((s) => s.setSelectedIds)
   const clearSelection = useUserStore((s) => s.clearSelection)
 
   const editingUser = useUserStore((s) => s.editingUser)
   const closeFormDialog = useUserStore((s) => s.closeFormDialog)
   const setFormError = useUserStore((s) => s.setFormError)
+  const openEditDialog = useUserStore((s) => s.openEditDialog)
 
   const deleteConfirmOpen = useUserStore((s) => s.deleteConfirmOpen)
   const setDeleteConfirmOpen = useUserStore((s) => s.setDeleteConfirmOpen)
@@ -93,27 +142,11 @@ export const Users = () => {
       const matchesSearch =
         term.length === 0 ||
         (u.username ?? "").toLowerCase().includes(term) ||
-        u.numero.toLowerCase().includes(term)
+        String(u.numero).toLowerCase().includes(term)
       const matchesRole = roleFilter === "all" || u.role === roleFilter
       return matchesSearch && matchesRole
     })
   }, [users, search, roleFilter])
-
-  const allFilteredSelected =
-    filteredUsers.length > 0 &&
-    filteredUsers.every((u) => selectedIds.has(u.id))
-
-  const toggleSelectAll = () => {
-    if (allFilteredSelected) {
-      const next = new Set(selectedIds)
-      filteredUsers.forEach((u) => next.delete(u.id))
-      setSelectedIds(next)
-      return
-    }
-    const next = new Set(selectedIds)
-    filteredUsers.forEach((u) => next.add(u.id))
-    setSelectedIds(next)
-  }
 
   const invalidateUsers = () =>
     queryClient.invalidateQueries({ queryKey: ["users"] })
@@ -159,8 +192,6 @@ export const Users = () => {
     },
   })
 
-  const openEditDialog = useUserStore((s) => s.openEditDialog)
-
   const initialValues: UserFormValues = useMemo(() => {
     if (!editingUser) return EMPTY_FORM
     return {
@@ -196,7 +227,7 @@ export const Users = () => {
   const selectedCount = selectedIds.size
 
   return (
-    <div className="w-full h-full p-6 sm:p-8 flex flex-col bg-slate-200 gap-2">
+    <div className="flex h-full flex-col gap-6 bg-background p-6 sm:p-8">
       <UserHeader
         totalCount={users?.length ?? 0}
         initialValues={initialValues}
@@ -204,93 +235,90 @@ export const Users = () => {
         isPending={isPending}
       />
 
-      <UserFiltre onDeleteClick={() => setDeleteConfirmOpen(true)} />
+      <Card className="gap-0 overflow-hidden py-0">
+        <UserFiltre onDeleteClick={() => setDeleteConfirmOpen(true)} />
 
-      <div className="overflow-hidden rounded-xl border border-slate-400 bg-white shadow-sm">
         {isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Chargement des utilisateurs…
-          </div>
+          <TableSkeleton />
         ) : isError ? (
-          <p className="py-10 text-center text-sm text-red-500">
-            Impossible de charger la liste des utilisateurs.
-          </p>
+          <EmptyState
+            icon={<UserX />}
+            title="Chargement impossible"
+            description="La liste des utilisateurs n'a pas pu être récupérée. Réessayez dans un instant."
+          />
         ) : filteredUsers.length === 0 ? (
-          <p className="py-10 text-center text-sm text-slate-400">
-            {users && users.length > 0
-              ? "Aucun utilisateur ne correspond à ce filtre."
-              : "Aucun utilisateur pour le moment."}
-          </p>
+          users && users.length > 0 ? (
+            <EmptyState
+              icon={<SearchX />}
+              title="Aucun résultat"
+              description="Aucun utilisateur ne correspond à cette recherche ou à ce filtre."
+            />
+          ) : (
+            <EmptyState
+              icon={<UserX />}
+              title="Aucun utilisateur"
+              description="Ajoutez un premier compte pour commencer."
+            />
+          )
         ) : (
-          <div className="">
-            <table className="w-full text-left text-sm ">
-              <thead className="">
-                <tr className="border-b border bg-slate-50 text-xs tracking-wide text-slate-400 uppercase">
-                  <th className="w-10 px-4 py-3">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableHead className="w-12 pl-4" />
+                <TableHead>Utilisateur</TableHead>
+                <TableHead>Matricule</TableHead>
+                <TableHead>Rôle</TableHead>
+                <TableHead className="pr-4 text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredUsers.map((user) => (
+                <TableRow
+                  key={user.id}
+                  data-state={selectedIds.has(user.id) ? "selected" : undefined}
+                >
+                  <TableCell className="pl-4">
                     <Checkbox
-                      checked={allFilteredSelected}
-                      onCheckedChange={toggleSelectAll}
-                      aria-label="Tout sélectionner"
-                      className="border-slate-400 data-[state=checked]:border-cyan-700 data-[state=checked]:bg-cyan-700"
+                      checked={selectedIds.has(user.id)}
+                      onCheckedChange={() => toggleSelected(user.id)}
+                      aria-label={`Sélectionner ${user.username ?? user.numero}`}
+                      className="border-foreground/40 shadow-xs"
                     />
-                  </th>
-                  <th className="px-4 py-3 font-medium">Utilisateur</th>
-                  <th className="px-4 py-3 font-medium">Matricule</th>
-                  <th className="px-4 py-3 font-medium">Rôle</th>
-                  <th className="px-4 py-3 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((user) => (
-                  <tr
-                    key={user.id}
-                    className={[
-                      "border-b border-slate-50 last:border-0 hover:bg-slate-50/60",
-                      selectedIds.has(user.id) ? "bg-cyan-50/40" : "",
-                    ].join(" ")}
-                  >
-                    <td className="px-4 py-3">
-                      <Checkbox
-                        checked={selectedIds.has(user.id)}
-                        onCheckedChange={() => toggleSelected(user.id)}
-                        aria-label={`Sélectionner ${user.username ?? user.numero}`}
-                        className="border-slate-400 data-[state=checked]:border-cyan-700 data-[state=checked]:bg-cyan-700"
-                      />
-                    </td>
-                    <td className="max-w-sm px-4 py-3 text-slate-700">
-                      {user.username || (
-                        <span className="text-slate-400 italic">Sans nom</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-slate-500 tabular-nums">
-                      {user.numero}
-                    </td>
-                    <td className="px-4 py-3">
-                      <RoleBadge role={user.role} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end">
-                        <button
-                          type="button"
-                          title="Modifier"
-                          onClick={() => openEditDialog(user)}
-                          className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition-colors hover:border-cyan-700 hover:text-cyan-700"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </TableCell>
+                  <TableCell className="font-medium">
+                    {user.username || (
+                      <span className="font-normal text-muted-foreground italic">
+                        Sans nom
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground tabular-nums">
+                    {user.numero}
+                  </TableCell>
+                  <TableCell>
+                    <RoleBadge role={user.role} />
+                  </TableCell>
+                  <TableCell className="pr-4 text-right">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      title="Modifier"
+                      aria-label={`Modifier ${user.username ?? user.numero}`}
+                      onClick={() => openEditDialog(user)}
+                    >
+                      <Pencil />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
-      </div>
+      </Card>
 
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <AlertDialogContent className="bg-white">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
               Supprimer {selectedCount} utilisateur
@@ -301,24 +329,21 @@ export const Users = () => {
               irréversible.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="gap-4">
-            <AlertDialogCancel
-              disabled={deleteMutation.isPending}
-              className="inline-flex h-9 w-24 items-center justify-center rounded-md border border-slate-400 bg-slate-200 px-4 text-sm font-medium hover:bg-slate-300 disabled:opacity-60"
-            >
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>
               Annuler
             </AlertDialogCancel>
-            <button
+            <Button
               type="button"
+              variant="destructive"
               disabled={deleteMutation.isPending}
               onClick={() => deleteMutation.mutate(Array.from(selectedIds))}
-              className="inline-flex h-9 items-center justify-center rounded-md bg-red-500 px-4 text-sm font-medium text-white transition-colors hover:bg-red-600 disabled:opacity-60"
             >
               {deleteMutation.isPending && (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="animate-spin" />
               )}
               Supprimer
-            </button>
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

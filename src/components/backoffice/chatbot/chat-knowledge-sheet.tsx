@@ -13,6 +13,14 @@ import { fetchTextes, fetchTextesDocuments, fetchAllRagStatus } from "@/api/api"
 import { useKnowledgeBaseStore } from "./store/useKnowledgeBaseStore"
 import type { TexteType } from "@/types"
 
+// Classes partagées (tokens shadcn) — identiques à la page "Statut de texte".
+const INPUT =
+  "border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+const BTN_PRIMARY =
+  "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+const BTN_DESTRUCTIVE =
+  "bg-destructive text-white shadow-xs hover:bg-destructive/90"
+
 // ── KnowledgeSheet ────────────────────────────────────────────────────────────
 // Sheet ouvert depuis le bouton "Connaissance" du SiteHeader, visible
 // uniquement sur la page Chatbot. Deux onglets :
@@ -150,29 +158,29 @@ export function KnowledgeSheet({ open, onOpenChange }: KnowledgeSheetProps) {
         side="right"
         className="flex w-[88%] flex-col gap-0 p-0 sm:w-[420px]"
       >
-        <SheetHeader className="border-b border-slate-200 px-4 py-4">
-          <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight text-slate-900">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-700">
-              <Book size={14} className="text-white" />
+        <SheetHeader className="border-b px-4 py-4">
+          <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary">
+              <Book size={14} className="text-primary-foreground" />
             </div>
             Base de connaissance
           </SheetTitle>
         </SheetHeader>
 
         {/* Tabs : Base / Textes */}
-        <div className="flex border-b border-slate-200 px-2">
+        <div className="flex border-b px-2">
           <button
             type="button"
             onClick={() => setTab("base")}
             className={`relative px-4 py-2.5 text-xs font-semibold tracking-wide uppercase transition-colors ${
               tab === "base"
-                ? "text-cyan-700"
-                : "text-slate-400 hover:text-slate-600"
+                ? "text-primary"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             Base ({baseTextes.length})
             {tab === "base" && (
-              <span className="absolute bottom-0 left-0 h-0.5 w-full bg-cyan-700" />
+              <span className="absolute bottom-0 left-0 h-0.5 w-full bg-primary" />
             )}
           </button>
           <button
@@ -180,13 +188,13 @@ export function KnowledgeSheet({ open, onOpenChange }: KnowledgeSheetProps) {
             onClick={() => setTab("textes")}
             className={`relative px-4 py-2.5 text-xs font-semibold tracking-wide uppercase transition-colors ${
               tab === "textes"
-                ? "text-cyan-700"
-                : "text-slate-400 hover:text-slate-600"
+                ? "text-primary"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             Textes
             {tab === "textes" && (
-              <span className="absolute bottom-0 left-0 h-0.5 w-full bg-cyan-700" />
+              <span className="absolute bottom-0 left-0 h-0.5 w-full bg-primary" />
             )}
           </button>
         </div>
@@ -196,28 +204,28 @@ export function KnowledgeSheet({ open, onOpenChange }: KnowledgeSheetProps) {
           <div className="relative">
             <Search
               size={14}
-              className="absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-400"
+              className="absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground"
             />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Rechercher un texte…"
-              className="h-8 pl-8 text-xs"
+              className={`h-8 pl-8 text-xs ${INPUT}`}
             />
           </div>
         </div>
 
         {/* Barre d'action : visible dès qu'au moins un texte est sélectionné */}
         {selectionCount > 0 && (
-          <div className="mx-3 mt-2 flex items-center justify-between rounded-lg bg-cyan-50 px-3 py-2">
+          <div className="mx-3 mt-2 flex items-center justify-between rounded-lg bg-muted px-3 py-2">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-cyan-800">
+              <span className="text-xs font-medium text-foreground">
                 {selectionCount} sélectionné{selectionCount > 1 ? "s" : ""}
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedIds(new Set())}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-muted-foreground hover:text-foreground"
                 aria-label="Annuler la sélection"
               >
                 <X size={13} />
@@ -228,8 +236,8 @@ export function KnowledgeSheet({ open, onOpenChange }: KnowledgeSheetProps) {
               onClick={handleAction}
               className={`h-7 gap-1.5 text-xs ${
                 tab === "textes"
-                  ? "bg-cyan-700 text-white hover:bg-cyan-800"
-                  : "bg-red-500 text-white hover:bg-red-600"
+                  ? BTN_PRIMARY
+                  : BTN_DESTRUCTIVE
               }`}
             >
               {tab === "textes" ? "Ajouter à la base" : "Retirer"}
@@ -240,14 +248,14 @@ export function KnowledgeSheet({ open, onOpenChange }: KnowledgeSheetProps) {
         {/* Liste */}
         <div className="flex-1 overflow-y-auto px-2 py-3">
           {isLoading && (
-            <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-400">
+            <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
               <Loader2 size={14} className="animate-spin" />
               Chargement…
             </div>
           )}
 
           {!isLoading && filtered.length === 0 && (
-            <p className="mt-8 px-4 text-center text-xs text-slate-400">
+            <p className="mt-8 px-4 text-center text-xs text-muted-foreground">
               {tab === "base"
                 ? "Aucun texte dans la base."
                 : search.trim()
@@ -267,26 +275,26 @@ export function KnowledgeSheet({ open, onOpenChange }: KnowledgeSheetProps) {
                   onClick={() => toggleSelect(t.id)}
                   className={`group mb-0.5 flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-3 py-2.5 text-left transition-colors ${
                     isSelected
-                      ? "bg-cyan-50 ring-1 ring-inset ring-cyan-300"
-                      : "hover:bg-slate-50"
+                      ? "bg-muted ring-1 ring-inset ring-primary/40"
+                      : "hover:bg-muted/50"
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-slate-800">
+                    <p className="truncate text-xs font-medium text-foreground">
                       {t.titre ?? "Sans titre"}
                     </p>
                     {t.numero && (
-                      <p className="truncate text-[10px] text-slate-400">
+                      <p className="truncate text-[10px] text-muted-foreground">
                         {t.numero}
                       </p>
                     )}
                   </div>
                   {isSelected ? (
-                    <Check size={14} className="mt-0.5 shrink-0 text-cyan-700" />
+                    <Check size={14} className="mt-0.5 shrink-0 text-primary" />
                   ) : (
                     tab === "textes" &&
                     isInBase && (
-                      <span className="mt-0.5 shrink-0 rounded-full bg-cyan-100 px-1.5 py-0.5 text-[9px] font-medium text-cyan-700">
+                      <span className="mt-0.5 shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary">
                         Dans la base
                       </span>
                     )

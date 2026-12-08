@@ -41,19 +41,19 @@ export function AnalysisConsole({ analyses }: AnalysisConsoleProps) {
         <div key={entry.filename}>
           <div className="mb-0.5 flex items-center gap-1.5">
             {entry.status === "queued" && (
-              <Clock className="h-3 w-3 shrink-0 text-slate-400" />
+              <Clock className="h-3 w-3 shrink-0 text-muted-foreground" />
             )}
             {entry.status === "processing" && (
-              <Loader2 className="h-3 w-3 shrink-0 animate-spin text-cyan-600" />
+              <Loader2 className="h-3 w-3 shrink-0 animate-spin text-primary" />
             )}
             {entry.status === "done" && (
-              <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
             )}
             {entry.status === "error" && (
-              <AlertTriangle className="h-3 w-3 shrink-0 text-red-500" />
+              <AlertTriangle className="h-3 w-3 shrink-0 text-destructive" />
             )}
-            <span className="truncate text-slate-700">
-              <span className="text-slate-400">$</span> traitement « {entry.filename} »
+            <span className="truncate text-foreground">
+              <span className="text-muted-foreground">$</span> traitement « {entry.filename} »
               {entry.status === "queued" && " — en attente…"}
               {entry.status === "done" && " — terminé"}
               {entry.status === "error" && ` — erreur : ${entry.error}`}
@@ -66,8 +66,8 @@ export function AnalysisConsole({ analyses }: AnalysisConsoleProps) {
               className={[
                 "rounded pl-4 transition-colors duration-200",
                 p.status === "processing"
-                  ? "animate-pulse text-cyan-700"
-                  : "text-emerald-700",
+                  ? "animate-pulse text-primary"
+                  : "text-emerald-700 dark:text-emerald-400",
               ].join(" ")}
             >
               &gt; page {p.page}/{p.totalPages}{" "}

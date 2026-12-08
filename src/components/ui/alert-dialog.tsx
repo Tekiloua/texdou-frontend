@@ -56,8 +56,9 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 rounded-none bg-slate-100 p-4 text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
-          // "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full -translate-x-1/2 -translate-y-1/2 gap-4 rounded-none bg-background/80 p-4 text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none  data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // `w-[calc(100%-2rem)]` laisse une marge de chaque côté sur mobile
+          // (au lieu de coller aux bords) ; le max-w dépend de `size`.
+          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-none bg-background p-4 text-foreground ring-1 ring-foreground/10 duration-100 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
@@ -90,7 +91,9 @@ function AlertDialogFooter({
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        "flex items-center gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-center",
+        // Mobile : boutons empilés pleine largeur, « Annuler » en dessous.
+        // ≥ sm : alignés à droite. `size="sm"` : grille 2 colonnes égales.
+        "flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
         className
       )}
       {...props}
@@ -146,17 +149,23 @@ function AlertDialogDescription({
   )
 }
 
+// Action et Cancel suivent le motif officiel shadcn : un <Button asChild> qui
+// habille directement le bouton Radix (un seul élément <button>, pas de bouton
+// imbriqué). `variant`, `size` et `className` sont passés au <Button> : la
+// className est donc fusionnée par tailwind-merge avec la variante, ce qui
+// permet de la surcharger proprement (ex. couleurs, largeur).
+
 function AlertDialogAction({
   className,
-  variant = "outline",
+  variant = "default",
+  size = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
   return (
-    <Button variant={variant} className="size-6 rounded-full" asChild>
+    <Button variant={variant} size={size} className={className} asChild>
       <AlertDialogPrimitive.Action
         data-slot="alert-dialog-action"
-        className={cn(className)}
         {...props}
       />
     </Button>
@@ -165,18 +174,15 @@ function AlertDialogAction({
 
 function AlertDialogCancel({
   className,
-  // variant = "outline",
+  variant = "outline",
+  size = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel> &
   Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
   return (
-    <Button className="size-6">
+    <Button variant={variant} size={size} className={className} asChild>
       <AlertDialogPrimitive.Cancel
         data-slot="alert-dialog-cancel"
-        className={cn(
-          "h-8 px-4 rounded-xl border border-b-4 border-slate-600 bg-slate-200 text-black hover:bg-slate-300 hover:text-black active:border-none",
-          className
-        )}
         {...props}
       />
     </Button>

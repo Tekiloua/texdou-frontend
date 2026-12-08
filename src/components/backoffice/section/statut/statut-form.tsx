@@ -4,10 +4,12 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import axios from "axios"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import {
   Card,
   CardContent,
+  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -19,17 +21,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Plus } from "lucide-react"
+import { Loader2, Plus } from "lucide-react"
+import { addStatut } from "@/api/api"
 import { useQueryClient } from "@tanstack/react-query"
 import { slugify } from "@/hooks/slugify"
-import { addStatut } from "@/api/api"
 import {
   statutSchema,
   type StatutFormValues,
   type StatutRow,
 } from "./types/statut-types"
 
+// Classes partagées : champs et boutons bien visibles (tokens shadcn)
+const INPUT =
+  "border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+const BTN_PRIMARY =
+  "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+
 interface StatutFormProps {
+  /** Liste aplatie utilisée pour peupler le select "Statut parent" */
   flatRows: StatutRow[]
 }
 
@@ -49,6 +58,7 @@ export function StatutForm({ flatRows }: StatutFormProps) {
   })
 
   const nomValue = form.watch("nom")
+  const errors = form.formState.errors
 
   useEffect(() => {
     if (!form.getFieldState("slug").isDirty) {
@@ -71,60 +81,57 @@ export function StatutForm({ flatRows }: StatutFormProps) {
   }
 
   return (
-    <Card className="h-fit lg:sticky lg:top-6 lg:col-span-1 border border-slate-400 rounded-xl px-4 py-8">
+    <Card className="h-fit lg:sticky lg:top-0 lg:col-span-1">
       <CardHeader>
         <CardTitle className="text-base">Ajouter un statut</CardTitle>
+        <CardDescription>
+          Créez un statut, éventuellement sous un statut parent.
+        </CardDescription>
       </CardHeader>
 
       <form onSubmit={form.handleSubmit(handleAdd)}>
-        <CardContent className="space-y-5">
+        <CardContent className="grid gap-5">
           {/* Nom */}
-          <div className="space-y-1.5">
-            <label htmlFor="nom" className="text-sm leading-none font-medium">
-              Nom
-            </label>
+          <div className="grid gap-2">
+            <Label htmlFor="nom">Nom</Label>
             <Input
               id="nom"
               placeholder="Ex. Abrogé"
-              className="border border-slate-300"
+              className={`h-10 ${INPUT}`}
+              aria-invalid={!!errors.nom}
               {...form.register("nom")}
             />
-            <p className="text-xs text-slate-500">
-              Ce nom est utilisé un peu partout sur votre site.
-            </p>
-            {form.formState.errors.nom && (
-              <p className="text-xs font-medium text-red-500">
-                {form.formState.errors.nom.message}
+            {errors.nom ? (
+              <p className="text-xs text-destructive">{errors.nom.message}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Ce nom est utilisé un peu partout sur votre site.
               </p>
             )}
           </div>
 
           {/* Slug */}
-          <div className="space-y-1.5">
-            <label htmlFor="slug" className="text-sm leading-none font-medium">
-              Slug
-            </label>
+          <div className="grid gap-2">
+            <Label htmlFor="slug">Slug</Label>
             <Input
               id="slug"
               placeholder="ex-abroge"
-              className="border border-slate-300 font-mono text-sm"
+              className={`h-10 font-mono text-sm ${INPUT}`}
+              aria-invalid={!!errors.slug}
               {...form.register("slug")}
             />
-            <p className="text-xs text-slate-500">
-              Généré automatiquement depuis le nom. Modifiable manuellement.
-            </p>
-            {form.formState.errors.slug && (
-              <p className="text-xs font-medium text-red-500">
-                {form.formState.errors.slug.message}
+            {errors.slug ? (
+              <p className="text-xs text-destructive">{errors.slug.message}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Généré depuis le nom, modifiable manuellement.
               </p>
             )}
           </div>
 
           {/* Statut parent */}
-          <div className="space-y-1.5">
-            <label className="text-sm leading-none font-medium">
-              Statut parent
-            </label>
+          <div className="grid gap-2">
+            <Label htmlFor="parent">Statut parent</Label>
             <Controller
               control={form.control}
               name="parent_id"
@@ -139,55 +146,51 @@ export function StatutForm({ flatRows }: StatutFormProps) {
                     field.onChange(val === "none" ? null : Number(val))
                   }
                 >
-                  <SelectTrigger className="border border-slate-300">
+                  <SelectTrigger id="parent" className={`h-10 w-full ${INPUT}`}>
                     <SelectValue placeholder="Aucun" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Aucun</SelectItem>
-                    {flatRows.map((s) => (
-                      <SelectItem key={s.id} value={String(s.id)}>
-                        {"　".repeat(s.depth)}
-                        {s.depth > 0 ? "↳ " : ""}
-                        {s.name}
+                    {flatRows.map((c) => (
+                      <SelectItem key={c.id} value={String(c.id)}>
+                        {"　".repeat(c.depth)}
+                        {c.depth > 0 ? "↳ " : ""}
+                        {c.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               )}
             />
-            {form.formState.errors.parent_id && (
-              <p className="text-xs font-medium text-red-500">
-                {form.formState.errors.parent_id.message}
+            {errors.parent_id && (
+              <p className="text-xs text-destructive">
+                {errors.parent_id.message}
               </p>
             )}
           </div>
 
           {/* Description */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="description"
-              className="text-sm leading-none font-medium"
-            >
-              Description
-            </label>
+          <div className="grid gap-2">
+            <Label htmlFor="description">Description</Label>
             <Textarea
               id="description"
               rows={4}
+              maxLength={100}
               placeholder="Décrivez brièvement ce statut…"
-              className="border border-slate-300"
-              maxLength={100} ///100 caractere maximum
+              className={INPUT}
+              aria-invalid={!!errors.description}
               {...form.register("description")}
             />
-            {form.formState.errors.description && (
-              <p className="text-xs font-medium text-red-500">
-                {form.formState.errors.description.message}
+            {errors.description && (
+              <p className="text-xs text-destructive">
+                {errors.description.message}
               </p>
             )}
           </div>
 
           {/* Couleur */}
-          <div className="space-y-1.5">
-            <label className="text-sm leading-none font-medium">Couleur</label>
+          <div className="grid gap-2">
+            <Label htmlFor="couleur">Couleur</Label>
             <Controller
               control={form.control}
               name="couleur"
@@ -197,34 +200,40 @@ export function StatutForm({ flatRows }: StatutFormProps) {
                     type="color"
                     value={field.value ?? "#0E7490"}
                     onChange={field.onChange}
-                    className="h-9 w-9 shrink-0 cursor-pointer rounded-md border border-slate-200 p-1"
+                    className="h-10 w-12 shrink-0 cursor-pointer rounded-md border border-solid border-foreground/30 bg-background p-1 shadow-xs"
                     aria-label="Sélectionner une couleur"
                   />
                   <Input
+                    id="couleur"
                     value={field.value ?? "#0E7490"}
                     onChange={field.onChange}
-                    className="font-mono text-sm"
+                    className={`h-10 font-mono text-sm ${INPUT}`}
                   />
                 </div>
               )}
             />
-            {form.formState.errors.couleur && (
-              <p className="text-xs font-medium text-red-500">
-                {form.formState.errors.couleur.message}
+            {errors.couleur && (
+              <p className="text-xs text-destructive">
+                {errors.couleur.message}
               </p>
             )}
           </div>
         </CardContent>
-        <CardFooter>
+
+        <CardFooter className="mt-5">
           <Button
             type="submit"
             disabled={form.formState.isSubmitting}
-            className="w-full gap-2 bg-cyan-700 hover:bg-cyan-800"
+            className={`w-full ${BTN_PRIMARY}`}
           >
-            <Plus className="h-4 w-4" />
+            {form.formState.isSubmitting ? (
+              <Loader2 className="animate-spin" />
+            ) : (
+              <Plus />
+            )}
             {form.formState.isSubmitting
               ? "Ajout en cours…"
-              : "Ajouter un statut"}
+              : "Ajouter le statut"}
           </Button>
         </CardFooter>
       </form>

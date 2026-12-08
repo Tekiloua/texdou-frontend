@@ -37,6 +37,17 @@ import { TextesTable } from "./textes-table"
 // Types
 // ---------------------------------------------------------------------------
 
+// Classes partagées : champs et boutons bien visibles (tokens shadcn)
+// — identiques à la page "Statut de texte".
+const INPUT =
+  "border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+const BTN_PRIMARY =
+  "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+const BTN_OUTLINE =
+  "border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground"
+const BTN_DESTRUCTIVE =
+  "bg-destructive text-white shadow-xs hover:bg-destructive/90"
+
 export type DateFilter = "toutes-dates" | "7j" | "30j" | "90j"
 export type OngletFilter = "tous" | "brouillon"
 export type SortOrder = "chargement" | "recent" | "ancien"
@@ -444,9 +455,9 @@ export const TextesSection = () => {
 
   if (isLoadingTextes)
     return (
-      <div className="flex h-[90vh] w-full flex-col items-center justify-center gap-3 bg-slate-50">
-        <LoaderCircle className="size-6 animate-spin text-cyan-600" />
-        <p className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">
+      <div className="flex h-[90vh] w-full flex-col items-center justify-center gap-3 bg-background">
+        <LoaderCircle className="size-6 animate-spin text-primary" />
+        <p className="text-[11px] font-bold tracking-widest text-muted-foreground uppercase">
           Chargement
         </p>
       </div>
@@ -454,7 +465,7 @@ export const TextesSection = () => {
 
   if (errorFetchTextes)
     return (
-      <div className="flex h-[90vh] items-center justify-center bg-slate-50 text-sm font-semibold text-slate-500">
+      <div className="flex h-[90vh] items-center justify-center bg-background text-sm font-semibold text-destructive">
         Une erreur est survenue.
       </div>
     )
@@ -503,7 +514,7 @@ export const TextesSection = () => {
           <button
             type="button"
             onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
-            className="inline-flex h-9 items-center justify-center rounded-md border border-b-4 border-foreground/20 bg-slate-100 px-5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200 active:border-b"
+            className={`inline-flex h-9 items-center justify-center rounded-md px-5 text-sm font-medium transition-colors ${BTN_OUTLINE}`}
           >
             Voir plus ({filtered.length - visibleCount} restant
             {filtered.length - visibleCount > 1 ? "s" : ""})
@@ -523,15 +534,15 @@ export const TextesSection = () => {
               {selected.size > 1 ? "s" : ""}. Cette action est irréversible.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex gap-10">
+          <AlertDialogFooter>
             <AlertDialogCancel
               disabled={deleteMutation.isPending}
-              className="h-8 border-b-4 border-slate-900 bg-slate-200 hover:bg-slate-300 active:border-none"
+              className={BTN_OUTLINE}
             >
               Annuler
             </AlertDialogCancel>
             <AlertDialogAction
-              className="h-8 w-[30%] border-b-4 border-red-400 bg-rose-100 text-red-800 hover:bg-rose-200 hover:text-red-800 active:border-none"
+              className={BTN_DESTRUCTIVE}
               onClick={confirmDelete}
               disabled={deleteMutation.isPending}
             >
@@ -559,15 +570,15 @@ export const TextesSection = () => {
                 : `"${publishTarget?.titre}" ne sera plus visible publiquement.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex items-center gap-12">
+          <AlertDialogFooter>
             <AlertDialogCancel
               disabled={publishMutation.isPending}
-              className=""
+              className={BTN_OUTLINE}
             >
               Annuler
             </AlertDialogCancel>
             <AlertDialogAction
-              className="h-8 w-[30%] border-b-4 border-teal-400 bg-teal-100 text-teal-800 hover:bg-teal-200 hover:text-teal-800 active:border-none"
+              className={BTN_PRIMARY}
               onClick={confirmTogglePublish}
               disabled={publishMutation.isPending}
             >
@@ -600,12 +611,15 @@ export const TextesSection = () => {
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex items-center gap-12">
-            <AlertDialogCancel disabled={ragMutation.isPending}>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={ragMutation.isPending}
+              className={BTN_OUTLINE}
+            >
               Annuler
             </AlertDialogCancel>
             <AlertDialogAction
-              className="h-8 w-[30%] border-b-4 border-teal-400 bg-teal-100 text-teal-800 hover:bg-teal-200 hover:text-teal-800 active:border-none"
+              className={BTN_PRIMARY}
               onClick={confirmToggleRag}
               disabled={ragMutation.isPending}
             >

@@ -476,7 +476,7 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
             en cours d'édition, effaçant tout ce qui a été ajouté entre
             temps (ex: une image) alors même que l'aperçu — qui lit un state
             React indépendant — resterait correct. D'où le décalage observé. ── */}
-        <div className="overflow-x-auto bg-slate-200 px-6 py-8">
+        <div className="overflow-x-auto bg-slate-300 px-6 py-8">
           {/* Feuille A4 (ou autre format) — éditeur */}
           <div className={tab === "editeur" ? "" : "hidden"}>
             <div

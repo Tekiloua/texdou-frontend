@@ -22,8 +22,8 @@ interface FloatingTerminalProps {
   footer?: ReactNode
 }
 
-// Terminal flottant générique, thème clair façon terminal moderne (fond
-// blanc cassé, texte slate, en-tête avec pastilles) — positionné en overlay
+// Terminal flottant générique façon terminal moderne (fond card, en-tête
+// avec pastilles), entièrement piloté par les variables du thème (clair/sombre) — positionné en overlay
 // fixe plutôt qu'inline dans le flux du formulaire. Utilisé pour la console
 // d'analyse de documents et pour l'animation de publication des chunks RAG.
 export function FloatingTerminal({
@@ -53,28 +53,28 @@ export function FloatingTerminal({
 
   return (
     <div
-      className={`fixed ${positionClasses} z-50 w-110 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl ring-1 ring-black/5`}
+      className={`fixed ${positionClasses} z-50 w-110 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-2xl ring-1 ring-foreground/5`}
       role="log"
       aria-live="polite"
     >
       {/* En-tête façon fenêtre de terminal */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted px-3 py-2">
         <div className="flex items-center gap-2">
           <span className="flex gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#27c93f]" />
           </span>
-          <span className="ml-1.5 truncate font-mono text-[11px] text-slate-500">
+          <span className="ml-1.5 truncate font-mono text-[11px] text-muted-foreground">
             {title}
           </span>
         </div>
         <div className="flex items-center gap-2">
           {!canClose && statusLabel && (
-            <span className="flex items-center gap-1.5 text-[10px] text-cyan-700">
+            <span className="flex items-center gap-1.5 text-[10px] text-primary">
               <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-500 opacity-75" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-cyan-600" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
               </span>
               {statusLabel}
             </span>
@@ -83,7 +83,7 @@ export function FloatingTerminal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-700"
+              className="rounded p-1 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
               aria-label="Fermer le terminal"
             >
               <X className="h-3.5 w-3.5" />
@@ -95,13 +95,13 @@ export function FloatingTerminal({
       {/* Corps du terminal */}
       <div
         ref={bodyRef}
-        className="max-h-64 space-y-1.5 overflow-y-auto scroll-smooth bg-white p-3 font-mono text-[11px] leading-relaxed text-slate-700"
+        className="max-h-64 space-y-1.5 overflow-y-auto scroll-smooth bg-card p-3 font-mono text-[11px] leading-relaxed text-foreground"
       >
         {children}
       </div>
 
       {footer && (
-        <div className="border-t border-slate-200 bg-slate-50 p-2.5">
+        <div className="border-t border-border bg-muted p-2.5">
           {footer}
         </div>
       )}

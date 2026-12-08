@@ -1,32 +1,50 @@
 import { useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   BookOpen,
   ChevronDown,
   ChevronRight,
+  Database,
   FileText,
+  Layers,
   Pencil,
   Plus,
   Search,
+  SearchX,
   Trash2,
 } from "lucide-react"
-import type { Article, Chapitre } from "./types/code-douane-types"
+import type { Article, Chapitre, Titre } from "./types/code-douane-types"
+import { BTN_OUTLINE, BTN_PRIMARY, INPUT } from "./form-styles"
+import { ArticleIndexDialog } from "./article-index-dialog"
 
 interface Props {
-  chapitres: Chapitre[]
-  onAddChapitre: () => void
-  onEditChapitre: (c: Chapitre) => void
+  titres: Titre[]
+  onAddTitre: () => void
+  onEditTitre: (t: Titre) => void
+  onDeleteTitre: (t: Titre) => void
+  onAddChapitre: (titreId?: number) => void
+  onEditChapitre: (c: Chapitre, titreId: number) => void
   onDeleteChapitre: (c: Chapitre) => void
   onAddArticle: (chapitreId?: number) => void
   onEditArticle: (a: Article, chapitreId: number) => void
   onDeleteArticle: (a: Article, chapitreId: number) => void
 }
 
-/** Liste des chapitres (dépliables) et de leurs articles, avec recherche */
+const ICON_BTN = "size-8 text-muted-foreground hover:text-foreground"
+const ICON_BTN_DANGER =
+  "size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+
+const plural = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`
+
+/** Arborescence : Titres > Chapitres > Articles (dépliables), avec recherche */
 export const CodeDouanesListCard = ({
-  chapitres,
+  titres,
+  onAddTitre,
+  onEditTitre,
+  onDeleteTitre,
   onAddChapitre,
   onEditChapitre,
   onDeleteChapitre,
@@ -35,121 +53,331 @@ export const CodeDouanesListCard = ({
   onDeleteArticle,
 }: Props) => {
   const [search, setSearch] = useState("")
-  const [collapsed, setCollapsed] = useState<Set<number>>(new Set())
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  // Article en cours d'indexation (dialog de simulation)
+  const [indexTarget, setIndexTarget] = useState<{
+    open: boolean
+    titre?: Titre
+    chapitre?: Chapitre
+    article?: Article
+  }>({ open: false })
 
-  const visible = useMemo<Chapitre[]>(() => {
+  // Articles dont le contenu est déplié (repliés par défaut)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const searching = search.trim() !== ""
+
+  function toggleArticle(key: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  const visible = useMemo<Titre[]>(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return chapitres
-    return chapitres
-      .map((c) => {
-        const chapMatch =
-          c.titre.toLowerCase().includes(q) || c.numero.toLowerCase().includes(q)
-        const articles = chapMatch
-          ? c.articles
-          : c.articles.filter(
-              (a) =>
-                a.titre.toLowerCase().includes(q) ||
-                a.numero.toLowerCase().includes(q) ||
-                a.contenu.toLowerCase().includes(q)
-            )
-        return { ...c, articles }
-      })
-      .filter((c) => c.articles.length > 0 || c.titre.toLowerCase().includes(q))
-  }, [chapitres, search])
+    if (!q) return titres
+    const has = (...vals: string[]) =>
+      vals.some((v) => v.toLowerCase().includes(q))
 
-  function toggle(id: number) {
+    return titres
+      .map((t) => {
+        if (has(t.titre, t.numero)) return t
+        const chapitres = t.chapitres.flatMap((c) => {
+          if (has(c.titre, c.numero)) return [c]
+          const articles = c.articles.filter((a) =>
+            has(a.titre, a.numero, a.contenu)
+          )
+          return articles.length > 0 ? [{ ...c, articles }] : []
+        })
+        return { ...t, chapitres }
+      })
+      .filter((t) => has(t.titre, t.numero) || t.chapitres.length > 0)
+  }, [titres, search])
+
+  function toggle(key: string) {
     setCollapsed((prev) => {
       const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
       return next
     })
   }
 
   return (
-    <Card className="rounded-xl border border-slate-400 px-4 py-8">
-      <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 border-b">
-        <div className="relative w-full max-w-xs">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+    <Card className="gap-0 overflow-hidden py-0">
+      {/* Barre d'outils */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
+        <div className="relative w-full max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Rechercher un chapitre ou un article…"
-            className="border border-slate-300 py-4 pl-9"
+            placeholder="Rechercher un titre, un chapitre ou un article…"
+            className={`h-9 pl-9 ${INPUT}`}
           />
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="gap-1" onClick={() => onAddArticle()}>
-            <Plus className="h-4 w-4" /> Article
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className={BTN_OUTLINE}
+            onClick={() => onAddArticle()}
+          >
+            <Plus /> Article
           </Button>
-          <Button size="sm" className="gap-1 bg-cyan-700 hover:bg-cyan-800" onClick={onAddChapitre}>
-            <Plus className="h-4 w-4" /> Chapitre
+          <Button
+            variant="outline"
+            className={BTN_OUTLINE}
+            onClick={() => onAddChapitre()}
+          >
+            <Plus /> Chapitre
+          </Button>
+          <Button className={BTN_PRIMARY} onClick={onAddTitre}>
+            <Plus /> Titre
           </Button>
         </div>
-      </CardHeader>
+      </div>
 
-      <CardContent className="max-h-[60vh] space-y-4 overflow-y-auto p-6">
-        {visible.map((c) => {
-          const isOpen = !collapsed.has(c.id) || search.trim() !== ""
+      <CardContent className="max-h-[70vh] space-y-5 overflow-y-auto bg-muted/30 p-4">
+        {visible.map((t) => {
+          const tKey = `t-${t.id}`
+          const tOpen = !collapsed.has(tKey) || searching
           return (
-            <div key={c.id} className="rounded-lg border border-slate-200">
-              {/* En-tête du chapitre */}
-              <div className="flex items-center gap-2 rounded-t-lg bg-slate-50 px-3 py-2">
+            <div
+              key={t.id}
+              className="overflow-hidden rounded-lg border-2 border-primary/30 bg-card shadow-sm"
+            >
+              {/* ───── TITRE (niveau le plus visible) ───── */}
+              <div className="flex items-center gap-1 border-primary bg-primary/10 px-3 py-3">
                 <button
-                  onClick={() => toggle(c.id)}
-                  className="flex flex-1 items-center gap-2 text-left"
-                  aria-expanded={isOpen}
+                  type="button"
+                  onClick={() => toggle(tKey)}
+                  className="flex justify-between items-center gap-3 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  aria-expanded={tOpen}
                 >
-                  {isOpen ? (
-                    <ChevronDown className="h-4 w-4 text-slate-500" />
+                  {tOpen ? (
+                    <ChevronDown className="size-5 shrink-0 text-primary" />
                   ) : (
-                    <ChevronRight className="h-4 w-4 text-slate-500" />
+                    <ChevronRight className="size-5 shrink-0 text-primary" />
                   )}
-                  <BookOpen className="h-4 w-4 text-cyan-700" />
-                  <span className="font-semibold text-slate-900">
-                    Chapitre {c.numero} — {c.titre}
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                    <Layers className="size-4" />
                   </span>
-                  <span className="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">
-                    {c.articles.length} article(s)
+                  <span className="text-sm font-bold tracking-wide">
+                    <span className="text-primary">TITRE {t.numero}</span>
+                    {" : "}
+                    {t.titre}
                   </span>
+                  <Badge variant="default" className="ml-1">
+                    {plural(t.chapitres.length, "chapitre")}
+                  </Badge>
                 </button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" title="Ajouter un article" onClick={() => onAddArticle(c.id)}>
-                  <Plus className="h-4 w-4" />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={ICON_BTN}
+                  title="Ajouter un chapitre"
+                  aria-label="Ajouter un chapitre"
+                  onClick={() => onAddChapitre(t.id)}
+                >
+                  <Plus />
                 </Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" title="Modifier le chapitre" onClick={() => onEditChapitre(c)}>
-                  <Pencil className="h-4 w-4" />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={ICON_BTN}
+                  title="Modifier le titre"
+                  aria-label="Modifier le titre"
+                  onClick={() => onEditTitre(t)}
+                >
+                  <Pencil />
                 </Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:text-red-700" title="Supprimer le chapitre" onClick={() => onDeleteChapitre(c)}>
-                  <Trash2 className="h-4 w-4" />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={ICON_BTN_DANGER}
+                  title="Supprimer le titre"
+                  aria-label="Supprimer le titre"
+                  onClick={() => onDeleteTitre(t)}
+                >
+                  <Trash2 />
                 </Button>
               </div>
 
-              {/* Articles */}
-              {isOpen && (
-                <div className="divide-y divide-slate-100">
-                  {c.description && (
-                    <p className="px-4 py-2 text-sm text-slate-500">{c.description}</p>
+              {tOpen && (
+                <div className="space-y-3 border-t border-primary/20 bg-muted/20 p-3">
+                  {t.description && (
+                    <p className="px-1 text-sm text-muted-foreground">
+                      {t.description}
+                    </p>
                   )}
-                  {c.articles.map((a) => (
-                    <div key={a.id} className="flex items-start gap-3 px-4 py-3">
-                      <FileText className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium text-cyan-700">
-                          Article {a.numero} — {a.titre}
-                        </p>
-                        <p className="line-clamp-2 text-sm text-slate-500">{a.contenu}</p>
+
+                  {/* ───── CHAPITRES (niveau intermédiaire) ───── */}
+                  {t.chapitres.map((c) => {
+                    const cKey = `c-${c.id}`
+                    const cOpen = !collapsed.has(cKey) || searching
+                    return (
+                      <div
+                        key={c.id}
+                        className="ml-3 overflow-hidden rounded-md border bg-card"
+                      >
+                        <div className="flex items-center gap-1 border-primary/60 bg-muted/60 px-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() => toggle(cKey)}
+                            className="flex flex-1 items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                            aria-expanded={cOpen}
+                          >
+                            {cOpen ? (
+                              <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+                            ) : (
+                              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                            )}
+                            <BookOpen className="size-4 shrink-0 text-primary" />
+                            <span className="text-sm font-semibold">
+                              <span className="text-primary/90">
+                                CHAPITRE {c.numero}
+                              </span>
+                              {" : "}
+                              {c.titre}
+                            </span>
+                            <Badge variant="secondary" className="ml-1">
+                              {plural(c.articles.length, "article")}
+                            </Badge>
+                          </button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={ICON_BTN}
+                            title="Ajouter un article"
+                            aria-label="Ajouter un article"
+                            onClick={() => onAddArticle(c.id)}
+                          >
+                            <Plus />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={ICON_BTN}
+                            title="Modifier le chapitre"
+                            aria-label="Modifier le chapitre"
+                            onClick={() => onEditChapitre(c, t.id)}
+                          >
+                            <Pencil />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={ICON_BTN_DANGER}
+                            title="Supprimer le chapitre"
+                            aria-label="Supprimer le chapitre"
+                            onClick={() => onDeleteChapitre(c)}
+                          >
+                            <Trash2 />
+                          </Button>
+                        </div>
+
+                        {/* ───── ARTICLES + CONTENU (niveau le plus discret) ───── */}
+                        {cOpen && (
+                          <div className="divide-y border-t">
+                            {c.description && (
+                              <p className="px-4 py-2.5 text-sm text-muted-foreground">
+                                {c.description}
+                              </p>
+                            )}
+                            {c.articles.map((a) => {
+                              const aKey = `a-${a.id}`
+                              // Contenu replié par défaut ; déplié en cas de recherche
+                              const aOpen = expanded.has(aKey) || searching
+                              return (
+                                <div
+                                  key={a.id}
+                                  className="px-4 py-1.5 transition-colors hover:bg-muted/40"
+                                >
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleArticle(aKey)}
+                                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                                      aria-expanded={aOpen}
+                                    >
+                                      {aOpen ? (
+                                        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                                      ) : (
+                                        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                                      )}
+                                      <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+                                      <span className="truncate text-[13px] font-normal">
+                                        <span className="font-medium">
+                                          Article {a.numero}
+                                        </span>
+                                        <span className="text-muted-foreground">
+                                          {" — "}
+                                          {a.titre}
+                                        </span>
+                                      </span>
+                                    </button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className={ICON_BTN}
+                                      title="Indexer l'article"
+                                      aria-label="Indexer l'article"
+                                      onClick={() =>
+                                        setIndexTarget({
+                                          open: true,
+                                          titre: t,
+                                          chapitre: c,
+                                          article: a,
+                                        })
+                                      }
+                                    >
+                                      <Database />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className={ICON_BTN}
+                                      title="Modifier l'article"
+                                      aria-label="Modifier l'article"
+                                      onClick={() => onEditArticle(a, c.id)}
+                                    >
+                                      <Pencil />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className={ICON_BTN_DANGER}
+                                      title="Supprimer l'article"
+                                      aria-label="Supprimer l'article"
+                                      onClick={() => onDeleteArticle(a, c.id)}
+                                    >
+                                      <Trash2 />
+                                    </Button>
+                                  </div>
+                                  {aOpen && (
+                                    <p className="mt-1 mb-1 ml-10 text-[13px] leading-relaxed whitespace-pre-line text-muted-foreground">
+                                      {a.contenu}
+                                    </p>
+                                  )}
+                                </div>
+                              )
+                            })}
+                            {c.articles.length === 0 && (
+                              <p className="px-4 py-5 text-center text-sm text-muted-foreground">
+                                Aucun article dans ce chapitre.
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <Button variant="ghost" size="icon" className="h-8 w-8" title="Modifier l'article" onClick={() => onEditArticle(a, c.id)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600 hover:text-red-700" title="Supprimer l'article" onClick={() => onDeleteArticle(a, c.id)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ))}
-                  {c.articles.length === 0 && (
-                    <p className="px-4 py-4 text-center text-sm text-slate-400">
-                      Aucun article dans ce chapitre.
+                    )
+                  })}
+
+                  {t.chapitres.length === 0 && (
+                    <p className="px-4 py-5 text-center text-sm text-muted-foreground">
+                      Aucun chapitre dans ce titre.
                     </p>
                   )}
                 </div>
@@ -159,11 +387,25 @@ export const CodeDouanesListCard = ({
         })}
 
         {visible.length === 0 && (
-          <p className="py-12 text-center text-sm text-slate-400">
-            Aucun résultat.
-          </p>
+          <div className="flex flex-col items-center gap-2 py-16 text-center">
+            <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <SearchX className="size-5" />
+            </div>
+            <p className="text-sm font-medium">Aucun résultat</p>
+            <p className="text-sm text-muted-foreground">
+              Essayez un autre mot-clé.
+            </p>
+          </div>
         )}
       </CardContent>
+
+      <ArticleIndexDialog
+        open={indexTarget.open}
+        onOpenChange={(open) => setIndexTarget((s) => ({ ...s, open }))}
+        titre={indexTarget.titre}
+        chapitre={indexTarget.chapitre}
+        article={indexTarget.article}
+      />
     </Card>
   )
 }

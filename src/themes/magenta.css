@@ -1,0 +1,94 @@
+/* @name Magenta */
+/* Thème « Magenta » — magenta électrique et violet, fond lavande très clair ;
+   version sombre : nuit pourpre.
+   Mêmes variables que :root / .dark de index.css, seules les couleurs changent. */
+
+:root {
+  --background: oklch(0.9888 0.0073 312.3033);
+  --foreground: oklch(0.1452 0.0021 286.1313);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.1452 0.0021 286.1313);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.1452 0.0021 286.1313);
+  --primary: oklch(0.5289 0.2375 333.0047);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.9464 0.0327 307.1745);
+  --secondary-foreground: oklch(0.3807 0.1661 304.9874);
+  --muted: oklch(0.967 0.0029 264.5419);
+  --muted-foreground: oklch(0.551 0.0234 264.3637);
+  --accent: oklch(0.9464 0.0327 307.1745);
+  --accent-foreground: oklch(0.5289 0.2375 333.0047);
+  --destructive: oklch(0.6368 0.2078 25.3313);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.9276 0.0058 264.5313);
+  --input: oklch(0.9276 0.0058 264.5313);
+  --ring: oklch(0.5289 0.2375 333.0047);
+  --chart-1: oklch(0.5289 0.2375 333.0047);
+  --chart-2: oklch(0.6268 0.2325 303.9004);
+  --chart-3: oklch(0.8268 0.1082 306.3827);
+  --chart-4: oklch(0.9464 0.0327 307.1745);
+  --chart-5: oklch(0.9024 0.0604 306.703);
+  --sidebar: oklch(0.9888 0.0073 312.3033);
+  --sidebar-foreground: oklch(0.2781 0.0296 256.848);
+  --sidebar-primary: oklch(0.5289 0.2375 333.0047);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.9464 0.0327 307.1745);
+  --sidebar-accent-foreground: oklch(0.5289 0.2375 333.0047);
+  --sidebar-border: oklch(0.9276 0.0058 264.5313);
+  --sidebar-ring: oklch(0.5289 0.2375 333.0047);
+  --radius: 0.75rem;
+
+  /* Ombres douces, décalées vers le bas */
+  --theme-shadow-2xs: 0px 4px 10px 0px rgb(0 0 0 / 0.05);
+  --theme-shadow-xs: 0px 4px 10px 0px rgb(0 0 0 / 0.05);
+  --theme-shadow-sm: 0px 4px 10px 0px rgb(0 0 0 / 0.1), 0px 1px 2px -1px rgb(0 0 0 / 0.1);
+  --theme-shadow-md: 0px 4px 10px 0px rgb(0 0 0 / 0.1), 0px 2px 4px -1px rgb(0 0 0 / 0.1);
+  --theme-shadow-lg: 0px 4px 10px 0px rgb(0 0 0 / 0.1), 0px 4px 6px -1px rgb(0 0 0 / 0.1);
+  --theme-shadow-xl: 0px 4px 10px 0px rgb(0 0 0 / 0.1), 0px 8px 10px -1px rgb(0 0 0 / 0.1);
+  --theme-shadow-2xl: 0px 4px 10px 0px rgb(0 0 0 / 0.25);
+}
+
+.dark {
+  --background: oklch(0.1022 0.0278 304.4081);
+  --foreground: oklch(0.9657 0.0216 309.5636);
+  --card: oklch(0.1584 0.0334 290.6869);
+  --card-foreground: oklch(0.9657 0.0216 309.5636);
+  --popover: oklch(0.1022 0.0278 304.4081);
+  --popover-foreground: oklch(0.9657 0.0216 309.5636);
+  --primary: oklch(0.5289 0.2375 333.0047);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.4917 0.2115 284.2598);
+  --secondary-foreground: oklch(0.8268 0.1082 306.3827);
+  --muted: oklch(0.1819 0.0478 292.5138);
+  --muted-foreground: oklch(0.709 0.1592 293.5412);
+  --accent: oklch(0.6113 0.2294 291.0431);
+  --accent-foreground: oklch(0.8268 0.1082 306.3827);
+  --destructive: oklch(0.6074 0.1772 24.0491);
+  --destructive-foreground: oklch(0.828 0.0736 18.758);
+  --border: oklch(0.269 0.0866 288.5785);
+  --input: oklch(0.269 0.0866 288.5785);
+  --ring: oklch(0.5289 0.2375 333.0047);
+  --chart-1: oklch(0.5289 0.2375 333.0047);
+  --chart-2: oklch(0.6268 0.2325 303.9004);
+  --chart-3: oklch(0.8268 0.1082 306.3827);
+  --chart-4: oklch(0.9464 0.0327 307.1745);
+  --chart-5: oklch(0.9024 0.0604 306.703);
+  --sidebar: oklch(0.1296 0.0307 294.5173);
+  --sidebar-foreground: oklch(0.9657 0.0216 309.5636);
+  --sidebar-primary: oklch(0.5289 0.2375 333.0047);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.6113 0.2294 291.0431);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(0.269 0.0866 288.5785);
+  --sidebar-ring: oklch(0.5289 0.2375 333.0047);
+  --radius: 0.75rem;
+
+  /* Lueur magenta en mode sombre */
+  --theme-shadow-2xs: 0px 0px 20px 2px rgb(179 0 164 / 0.2);
+  --theme-shadow-xs: 0px 0px 20px 2px rgb(179 0 164 / 0.2);
+  --theme-shadow-sm: 0px 0px 20px 2px rgb(179 0 164 / 0.4), 0px 1px 2px 1px rgb(179 0 164 / 0.4);
+  --theme-shadow-md: 0px 0px 20px 2px rgb(179 0 164 / 0.4), 0px 2px 4px 1px rgb(179 0 164 / 0.4);
+  --theme-shadow-lg: 0px 0px 20px 2px rgb(179 0 164 / 0.4), 0px 4px 6px 1px rgb(179 0 164 / 0.4);
+  --theme-shadow-xl: 0px 0px 20px 2px rgb(179 0 164 / 0.4), 0px 8px 10px 1px rgb(179 0 164 / 0.4);
+  --theme-shadow-2xl: 0px 0px 20px 2px rgb(179 0 164 / 1);
+}

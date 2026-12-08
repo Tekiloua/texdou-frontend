@@ -1,0 +1,75 @@
+/* @name Parchemin */
+/* Thème « Parchemin » — crème, brun doux et vieux rose, angles droits.
+   Mêmes variables que :root / .dark de index.css, seules les couleurs changent. */
+
+:root {
+  --background: oklch(0.9684 0.016 98.9931);
+  --foreground: oklch(0.38 0.0311 52.9437);
+  --card: oklch(0.9684 0.016 98.9931);
+  --card-foreground: oklch(0.38 0.0311 52.9437);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.38 0.0311 52.9437);
+  --primary: oklch(0.5665 0.1006 14.1906);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.7467 0.0402 49.0008);
+  --secondary-foreground: oklch(1 0 0);
+  --muted: oklch(0.86 0.0394 39.8952);
+  --muted-foreground: oklch(0.5737 0.0551 48.3748);
+  --accent: oklch(0.86 0.0394 39.8952);
+  --accent-foreground: oklch(0.38 0.0311 52.9437);
+  --destructive: oklch(0.2284 0.0089 75.1659);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.5737 0.0551 48.3748);
+  --input: oklch(0.5737 0.0551 48.3748);
+  --ring: oklch(0.5665 0.1006 14.1906);
+  --chart-1: oklch(0.5665 0.1006 14.1906);
+  --chart-2: oklch(0.5737 0.0551 48.3748);
+  --chart-3: oklch(0.7391 0.059 53.5684);
+  --chart-4: oklch(0.7467 0.0402 49.0008);
+  --chart-5: oklch(0.6302 0.0547 27.7302);
+  --sidebar: oklch(0.864 0.0404 39.2935);
+  --sidebar-foreground: oklch(0.38 0.0311 52.9437);
+  --sidebar-primary: oklch(0.5665 0.1006 14.1906);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.7391 0.059 53.5684);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(0.6302 0.0547 27.7302);
+  --sidebar-ring: oklch(0.5665 0.1006 14.1906);
+  --radius: 0px;
+}
+
+.dark {
+  --background: oklch(0.2672 0.012 44.5837);
+  --foreground: oklch(0.9684 0.016 98.9931);
+  --card: oklch(0.3291 0.0156 50.8936);
+  --card-foreground: oklch(0.9684 0.016 98.9931);
+  --popover: oklch(0.3291 0.0156 50.8936);
+  --popover-foreground: oklch(0.9684 0.016 98.9931);
+  --primary: oklch(0.7391 0.059 53.5684);
+  --primary-foreground: oklch(0.2672 0.012 44.5837);
+  --secondary: oklch(0.5737 0.0551 48.3748);
+  --secondary-foreground: oklch(0.9684 0.016 98.9931);
+  --muted: oklch(0.38 0.0311 52.9437);
+  --muted-foreground: oklch(0.7575 0.038 50.861);
+  --accent: oklch(0.7467 0.0402 49.0008);
+  --accent-foreground: oklch(0.2672 0.012 44.5837);
+  --destructive: oklch(0.6875 0.142 21.4566);
+  --destructive-foreground: oklch(0.2672 0.012 44.5837);
+  --border: oklch(0.38 0.0311 52.9437);
+  --input: oklch(0.38 0.0311 52.9437);
+  --ring: oklch(0.7391 0.059 53.5684);
+  --chart-1: oklch(0.7391 0.059 53.5684);
+  --chart-2: oklch(0.7467 0.0402 49.0008);
+  --chart-3: oklch(0.5665 0.1006 14.1906);
+  --chart-4: oklch(0.5737 0.0551 48.3748);
+  --chart-5: oklch(0.6302 0.0547 27.7302);
+  --sidebar: oklch(0.2225 0.0098 52.9636);
+  --sidebar-foreground: oklch(0.9684 0.016 98.9931);
+  --sidebar-primary: oklch(0.7391 0.059 53.5684);
+  --sidebar-primary-foreground: oklch(0.2225 0.0098 52.9636);
+  --sidebar-accent: oklch(0.7467 0.0402 49.0008);
+  --sidebar-accent-foreground: oklch(0.2225 0.0098 52.9636);
+  --sidebar-border: oklch(0.38 0.0311 52.9437);
+  --sidebar-ring: oklch(0.7391 0.059 53.5684);
+  --radius: 0px;
+}

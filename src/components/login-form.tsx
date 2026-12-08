@@ -104,13 +104,12 @@ const FieldInput = ({
         {...rest}
         className={cn(
           "h-11 w-full rounded-[10px] border-[1.5px] px-3.5 text-[13.5px]",
-          "bg-white font-['Plus_Jakarta_Sans',sans-serif] text-[#1A1D2E] outline-none",
+          "bg-background font-['Plus_Jakarta_Sans',sans-serif] text-foreground outline-none",
           "transition-[border-color,box-shadow] duration-150",
-          "placeholder:text-[#C0C8DC]",
-          "focus:border-[#4F7EF7] focus:shadow-[0_0_0_3px_#EBF2FF]",
+          "placeholder:text-muted-foreground",
           error
-            ? "border-[#E05858] focus:border-[#E05858] focus:shadow-[0_0_0_3px_#FEE8E8]"
-            : "border-[#E4E9F7]",
+            ? "border-destructive focus:border-destructive focus:ring-[3px] focus:ring-destructive/20"
+            : "border-foreground/30 focus:border-primary focus:ring-[3px] focus:ring-primary/20",
           rest.className
         )}
       />
@@ -121,7 +120,7 @@ const FieldInput = ({
       )}
     </div>
     {error && (
-      <p className="mt-0.5 flex items-center gap-1 text-[11.5px] font-semibold text-[#E05858]">
+      <p className="mt-0.5 flex items-center gap-1 text-[11.5px] font-semibold text-destructive">
         <svg
           width="11"
           height="11"
@@ -201,7 +200,7 @@ export function LoginForm({
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center px-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-400 bg-white p-8 shadow-2xl">
+      <div className="w-full max-w-md rounded-xl border border-border bg-card p-8 text-card-foreground shadow-2xl">
         <div
           className={cn(
             "w-full max-w-sm font-['Plus_Jakarta_Sans',sans-serif]",
@@ -214,7 +213,7 @@ export function LoginForm({
             {/* <div className="flex h-13 w-13 items-center justify-center rounded-[14px] bg-[#4F7EF7] shadow-[0_4px_16px_rgba(79,126,247,0.35)]">
           <Sparkles className="size-6 text-white" />
         </div> */}
-            <div className="size-40">
+            <div className="size-40 dark:bg-white">
               <img src="/logo-dgd.png" alt="Logo" className="" />
             </div>
             {/* <h1 className="text-2xl font-extrabold text-[#1A1D2E]">Connexion</h1> */}
@@ -231,14 +230,13 @@ export function LoginForm({
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="numero"
-                className="text-lg font-bold tracking-[0.04em] text-[#8892B0]"
+                className="text-lg font-bold tracking-[0.04em] text-muted-foreground"
               >
                 Identifiant
               </label>
               <FieldInput
                 id="numero"
                 placeholder="ex : 123456"
-                className="border border-slate-400"
                 maxLength={6}
                 error={errors.numero?.message}
                 {...register("numero", {
@@ -257,14 +255,14 @@ export function LoginForm({
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="password"
-                  className="text-lg font-bold tracking-[0.04em] text-[#8892B0]"
+                  className="text-lg font-bold tracking-[0.04em] text-muted-foreground"
                 >
                   Mot de passe
                 </label>
                 <a
                   href="#"
                   onClick={(e) => e.preventDefault()}
-                  className="text-xs font-semibold text-[#4F7EF7] no-underline transition-opacity hover:opacity-70"
+                  className="text-xs font-semibold text-primary no-underline transition-opacity hover:opacity-70"
                 >
                   Mot de passe oublié ?
                 </a>
@@ -273,13 +271,12 @@ export function LoginForm({
                 id="password"
                 type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
-                className="border border-slate-400"
                 error={errors.password?.message}
                 // suffix={
                 //   <button
                 //     type="button"
                 //     onClick={() => setShowPassword((v) => !v)}
-                //     className="text-[#8892B0] transition-colors hover:text-[#4F7EF7]"
+                //     className="text-muted-foreground transition-colors hover:text-primary"
                 //     tabIndex={-1}
                 //     aria-label={
                 //       showPassword
@@ -310,7 +307,7 @@ export function LoginForm({
             {loginError && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-[10px] border border-[#F5C2C2] bg-[#FEE8E8] px-3.5 py-3 text-[#B42323]"
+                className="flex items-start gap-2.5 rounded-[10px] border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-destructive"
               >
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <div className="text-[12.5px] leading-snug">
@@ -327,9 +324,9 @@ export function LoginForm({
               onClick={handleSubmit(onSubmit)}
               className={cn(
                 "mt-1 flex h-11.5 w-full items-center justify-center gap-2 rounded-[10px]",
-                "text-sm font-bold text-white transition-all duration-150",
+                "text-sm font-bold text-primary-foreground transition-all duration-150",
                 "active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60",
-                "bg-[#4F7EF7] shadow-[0_2px_12px_rgba(79,126,247,0.30)] hover:bg-[#3D6EE5]"
+                "cursor-pointer bg-primary shadow-md hover:bg-primary/90"
               )}
             >
               {mutation.isPending && (

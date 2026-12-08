@@ -46,7 +46,7 @@ const REASONING_PHRASES = [
 // Exporté pour être injecté une seule fois au niveau racine (voir chatbot.tsx).
 export const SHIMMER_STYLE = `
 .shimmer-text {
-  background: linear-gradient(90deg, #94a3b8 25%, #0f172a 50%, #94a3b8 75%);
+  background: linear-gradient(90deg, var(--muted-foreground) 25%, var(--foreground) 50%, var(--muted-foreground) 75%);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -71,11 +71,11 @@ function ReasoningIndicator() {
 
   return (
     <div className="mb-3 flex items-end gap-2">
-      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-700">
-        <Bot size={14} className="text-white" />
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary">
+        <Bot size={14} className="text-primary-foreground" />
       </div>
-      <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3">
-        <Sparkles size={13} className="shrink-0 animate-pulse text-cyan-600" />
+      <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border bg-card px-4 py-3">
+        <Sparkles size={13} className="shrink-0 animate-pulse text-primary" />
         <span className="shimmer-text text-xs font-medium">
           {REASONING_PHRASES[phraseIndex]}…
         </span>
@@ -120,7 +120,7 @@ function MarkdownContent({ text }: { text: string }) {
 
   return (
     <div
-      className="markdown-content &[ _td]:border-slate-200 &[ _td]:px-2 &[ _td]:py-1 &[ _th]:border &[ _th]:border-slate-200 &[ _th]:px-2 &[ _th]:py-1 &[ _th}:text-left &[ _th}:font-semibold &[ _ul}:list-disc &[ _ul}:space-y-1 &[ _ul}:pl-5 space-y-2 text-sm leading-relaxed break-words text-card-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-primary [&_blockquote]:border-l-2 [&_blockquote]:border-cyan-300 [&_blockquote]:pl-3 [&_blockquote]:text-primary [&_blockquote]:italic [&_code]:rounded [&_code]:bg-card [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[13px] [&_code]:text-slate-900 [&_em]:italic [&_h1]:text-base [&_h1]:font-bold [&_h1]:text-primary [&_h2]:text-[15px] [&_h2]:font-bold [&_h2]:text-primary [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-primary [&_hr]:my-3 [&_hr]:border-slate-200 [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-5 [&_p]:mb-2 [&_p:last-child]:mb-0 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:p-3 [&_pre]:text-slate-100 [&_pre_code]:px-2 [&_pre_code]:py-1 [&_pre_code]:bg-card [&_pre_code]:text-card-foreground [&_strong]:font-semibold [&_strong]:text-destructive [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_td]:border"
+      className="markdown-content space-y-2 text-sm leading-relaxed break-words text-card-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/40 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_blockquote]:italic [&_code]:rounded [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[13px] [&_em]:italic [&_h1]:text-base [&_h1]:font-bold [&_h2]:text-[15px] [&_h2]:font-bold [&_h3]:text-sm [&_h3]:font-semibold [&_hr]:my-3 [&_hr]:border-border [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-5 [&_p]:mb-2 [&_p:last-child]:mb-0 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-semibold [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:bg-muted [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   )
@@ -170,7 +170,7 @@ function TypewriterText({ text, onDone }: TypewriterTextProps) {
     <span className="relative">
       <MarkdownContent text={text.slice(0, count)} />
       {isTyping && (
-        <span className="ml-0.5 inline-block h-3.5 w-[2px] translate-y-0.5 animate-pulse bg-cyan-700 align-middle" />
+        <span className="ml-0.5 inline-block h-3.5 w-[2px] translate-y-0.5 animate-pulse bg-primary align-middle" />
       )}
     </span>
   )
@@ -199,10 +199,10 @@ function CopyButton({ text }: { text: string }) {
       type="button"
       onClick={() => void handleCopy()}
       aria-label="Copier le message"
-      className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+      className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       {copied ? (
-        <Check size={12} className="text-cyan-700" />
+        <Check size={12} className="text-primary" />
       ) : (
         <Copy size={12} />
       )}
@@ -229,16 +229,16 @@ function MessageBubble({
       className={`mb-3 flex items-end gap-2 ${isUser ? "flex-row-reverse" : "flex-row"}`}
     >
       {!isUser && (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-700">
-          <Bot size={14} className="text-white" />
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary">
+          <Bot size={14} className="text-primary-foreground" />
         </div>
       )}
       <div className="flex max-w-[85%] flex-col gap-0.5 sm:max-w-[78%]">
         <div
           className={
             isUser
-              ? "rounded-2xl rounded-tr-sm bg-cyan-700 px-4 py-2 text-sm leading-relaxed break-words text-white"
-              : "rounded-2xl rounded-tl-sm border border-slate-200 px-4 py-2 text-slate-800"
+              ? "rounded-2xl rounded-tr-sm bg-primary px-4 py-2 text-sm leading-relaxed break-words text-primary-foreground"
+              : "rounded-2xl rounded-tl-sm border bg-card px-4 py-2 text-card-foreground"
           }
         >
           {isUser ? (
@@ -253,7 +253,7 @@ function MessageBubble({
         <div
           className={`flex items-center gap-1 px-1 ${isUser ? "flex-row-reverse" : "flex-row"}`}
         >
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[10px] text-muted-foreground">
             {formatTime(msg.ts)}
           </span>
 
@@ -273,14 +273,14 @@ interface WelcomeScreenProps {
 function WelcomeScreen({ onSend: _onSend }: WelcomeScreenProps) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-4 py-4 text-center sm:px-6 sm:py-6">
-      <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-700 sm:h-16 sm:w-16">
-        <Bot size={24} className="text-white sm:hidden" />
-        <Bot size={28} className="hidden text-white sm:block" />
+      <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary sm:h-16 sm:w-16">
+        <Bot size={24} className="text-primary-foreground sm:hidden" />
+        <Bot size={28} className="hidden text-primary-foreground sm:block" />
       </div>
       <h2 className="mb-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
         Comment puis-je vous aider ?
       </h2>
-      <p className="mb-8 max-w-sm text-sm text-foreground/60">
+      <p className="mb-8 max-w-sm text-sm text-muted-foreground">
         Posez-moi n'importe quelle question, je suis là pour vous assister.
       </p>
     </div>
@@ -295,17 +295,17 @@ function BigLoader() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center sm:px-6 sm:py-12">
       <div className="relative flex h-16 w-16 items-center justify-center sm:h-20 sm:w-20">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-2xl bg-cyan-400 opacity-40" />
-        <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-700 sm:h-16 sm:w-16">
-          <Bot size={28} className="text-white sm:hidden" />
-          <Bot size={32} className="hidden text-white sm:block" />
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-2xl bg-primary opacity-40" />
+        <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-primary sm:h-16 sm:w-16">
+          <Bot size={28} className="text-primary-foreground sm:hidden" />
+          <Bot size={32} className="hidden text-primary-foreground sm:block" />
         </div>
       </div>
       <div>
-        <p className="text-base font-semibold text-slate-800">
+        <p className="text-base font-semibold text-foreground">
           L'assistant réfléchit…
         </p>
-        <p className="mt-1 text-sm text-foreground/80">
+        <p className="mt-1 text-sm text-muted-foreground">
           Préparation de votre conversation
         </p>
       </div>
@@ -313,7 +313,7 @@ function BigLoader() {
         {([0, 1, 2] as const).map((i) => (
           <span
             key={i}
-            className="h-2 w-2 animate-bounce rounded-full bg-cyan-700"
+            className="h-2 w-2 animate-bounce rounded-full bg-primary"
             style={{ animationDelay: `${i * 0.15}s` }}
           />
         ))}
@@ -358,7 +358,7 @@ export function MessageList({
 
   if (activeId !== null && isLoadingConversation) {
     return (
-      <div className="flex flex-1 items-center justify-center gap-2 text-sm text-slate-400">
+      <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
         <Loader2 size={16} className="animate-spin" />
         Chargement de la conversation…
       </div>
@@ -380,7 +380,7 @@ export function MessageList({
       {typing && <ReasoningIndicator />}
       {error !== null && (
         <div className="my-2 text-center">
-          <span className="rounded-full bg-rose-100 px-3 py-1.5 text-xs text-red-500">
+          <span className="rounded-full bg-destructive/10 px-3 py-1.5 text-xs text-destructive">
             {error}
           </span>
         </div>

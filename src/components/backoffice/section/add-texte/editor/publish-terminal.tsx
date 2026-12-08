@@ -47,7 +47,7 @@ export function PublishTerminal({
           <button
             type="button"
             onClick={onReset}
-            className="w-full rounded-md border border-cyan-700/40 bg-white px-3 py-1.5 text-xs font-medium text-cyan-800 transition-colors hover:bg-cyan-50"
+            className="w-full rounded-md border border-primary/40 bg-background px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
           >
             Réinitialiser le formulaire
           </button>
@@ -55,27 +55,27 @@ export function PublishTerminal({
       }
     >
       {lines.length === 0 && isRunning && (
-        <div className="text-slate-500">
-          <span className="text-slate-400">$</span> connexion au flux d'indexation…
+        <div className="text-muted-foreground">
+          <span className="text-muted-foreground">$</span> connexion au flux d'indexation…
         </div>
       )}
 
       {lines.map((line, i) => (
-        <div key={i} className="text-slate-700">
-          <span className="text-slate-400">$</span> {line}
+        <div key={i} className="text-foreground">
+          <span className="text-muted-foreground">$</span> {line}
         </div>
       ))}
 
       {status === "success" && (
-        <div className="mt-1 flex items-center gap-1.5 text-emerald-700">
-          <span className="text-slate-400">$</span>
+        <div className="mt-1 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+          <span className="text-muted-foreground">$</span>
           ✓ Publication terminée — chunks indexés avec succès.
         </div>
       )}
 
       {status === "error" && (
-        <div className="mt-1 flex items-center gap-1.5 text-red-600">
-          <span className="text-slate-400">$</span>
+        <div className="mt-1 flex items-center gap-1.5 text-destructive">
+          <span className="text-muted-foreground">$</span>
           ✗ Échec de la publication{errorMessage ? ` — ${errorMessage}` : ""}.
         </div>
       )}

@@ -1,3 +1,4 @@
+import * as React from "react"
 import { Toaster } from "sonner"
 import { Search, X, Check, ChevronDown } from "lucide-react"
 import {
@@ -10,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { format } from "date-fns"
+import { cn } from "@/lib/utils"
 import type { CategorieType, StatutType, ThemeType } from "@/types"
 import { useFiltre } from "@/store/useFiltre"
 
@@ -20,14 +22,14 @@ type FiltreProps = {
   docTrouver?: number
 }
 
-const statutColors: Record<string, { bg: string; text: string; dot: string }> =
-  {
-    "En projet": { bg: "#FAEEDA", text: "#854F0B", dot: "#BA7517" },
-    "En vigueur": { bg: "#E6F9F1", text: "#0F6E56", dot: "#1D9E75" },
-    Abrogé: { bg: "#FDECEA", text: "#A32D2D", dot: "#E24B4A" },
-    Modifié: { bg: "#EAF4FD", text: "#2D5FA3", dot: "#4A90E2" },
-    "Modifié et remplacé": { bg: "#EAF4FD", text: "#2D5FA3", dot: "#4A90E2" },
-  }
+// Seules les pastilles de statut gardent une couleur sémantique propre
+const statutDots: Record<string, string> = {
+  "En projet": "#BA7517",
+  "En vigueur": "#1D9E75",
+  Abrogé: "#E24B4A",
+  Modifié: "#4A90E2",
+  "Modifié et remplacé": "#4A90E2",
+}
 
 const CURRENT_YEAR = new Date().getFullYear()
 const DECADES = Array.from(
@@ -42,48 +44,81 @@ const DECADES = Array.from(
   }
 )
 
-const dropdownContentStyle: React.CSSProperties = {
-  background: "#1e2a3a",
-  border: "1px solid #2d3d52",
-  borderRadius: 10,
-  boxShadow: "0 12px 32px rgba(0,0,0,0.4)",
-  padding: "6px",
-  minWidth: 200,
-}
+/* ───────────── Styles partagés (variables CSS shadcn uniquement) ───────────── */
+
+// Champ (input / select / date) : fond + bordure toujours présents
+const fieldBase =
+  "h-[38px] w-full rounded-md border border-input bg-background dark:bg-input/30 text-[12.5px] font-medium text-foreground transition-colors outline-none"
+const fieldFocus =
+  "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+
+// Panneau dropdown : fond + bordure toujours présents
+const dropdownPanel =
+  "z-50 min-w-[200px] rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
 
 const menuItemBase =
-  "flex cursor-pointer items-center gap-2.5 rounded-[7px] px-3 py-2 text-[12.5px] font-medium text-slate-200 transition-colors outline-none focus:bg-white/10 data-[highlighted]:bg-white/10"
+  "flex cursor-pointer items-center gap-2.5 rounded-[7px] px-3 py-2 text-[12.5px] font-medium text-inherit transition-colors outline-none focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=open]:bg-accent"
+
+const menuTitle =
+  "px-3 pt-1 pb-1 text-[10px] font-bold tracking-[0.2em] text-muted-foreground uppercase"
+
+const labelStyle =
+  "mb-1.5 block text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"
+
+/* ───────────── Petits composants ───────────── */
 
 const CheckIcon = ({ visible }: { visible: boolean }) => (
   <Check
-    className={`size-3.5 shrink-0 text-["#22d3ee"] ${visible ? "opacity-100" : "opacity-0"}`}
+    className={cn(
+      "size-3.5 shrink-0 text-primary",
+      visible ? "opacity-100" : "opacity-0"
+    )}
   />
 )
 
-// Reusable dark select trigger button
-const SelectTrigger = ({
-  label,
-  value,
-  active,
-}: {
-  label: string
-  value?: string
-  active: boolean
-}) => (
+const StatutBadge = ({ nom }: { nom: string }) => {
+  const dot = statutDots[nom]
+  if (!dot) return <>{nom}</>
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold">
+      <span
+        className="size-1.5 shrink-0 rounded-full"
+        style={{ background: dot }}
+      />
+      {nom}
+    </span>
+  )
+}
+
+// Déclencheur de select (forwardRef pour fonctionner avec DropdownMenuTrigger asChild)
+const SelectTrigger = React.forwardRef<
+  HTMLButtonElement,
+  {
+    label: string
+    value?: string
+    active: boolean
+  } & React.ButtonHTMLAttributes<HTMLButtonElement>
+>(({ label, value, active, className, ...props }, ref) => (
   <button
-    className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-[12.5px] font-medium transition-colors ${active ? "text-[#22d3ee]" : "text-[#cbd5e1]"}`}
-    style={{
-      background: active ? "rgba(34,211,238,0.08)" : "rgba(255,255,255,0.05)",
-      borderColor: active ? "#22d3ee" : "rgba(255,255,255,0.12)",
-      height: 38,
-    }}
+    ref={ref}
+    type="button"
+    className={cn(
+      fieldBase,
+      "flex items-center justify-between gap-2 px-3 text-left",
+      "hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+      "data-[state=open]:border-ring data-[state=open]:ring-[3px] data-[state=open]:ring-ring/50",
+      active && "border-primary text-primary",
+      className
+    )}
+    {...props}
   >
     <span className="truncate">{value || label}</span>
-    <ChevronDown className="size-3.5 shrink-0 opacity-60" />
+    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
   </button>
-)
+))
+SelectTrigger.displayName = "SelectTrigger"
 
-// Champ date natif (<input type="date">) avec bouton d'effacement
+// Champ date natif avec bouton d'effacement
 const DateInput = ({
   value,
   onChange,
@@ -96,12 +131,12 @@ const DateInput = ({
   max?: Date
 }) => (
   <div
-    className="flex items-center gap-2 rounded-md border px-3 transition-colors"
-    style={{
-      height: 38,
-      borderColor: value ? "#22d3ee" : "rgba(255,255,255,0.12)",
-      background: value ? "rgba(34,211,238,0.08)" : "rgba(255,255,255,0.05)",
-    }}
+    className={cn(
+      fieldBase,
+      fieldFocus,
+      "flex items-center gap-2 px-3",
+      value && "border-primary"
+    )}
   >
     <input
       type="date"
@@ -114,16 +149,21 @@ const DateInput = ({
         const d = new Date(e.target.value + "T00:00:00")
         if (!isNaN(d.getTime())) onChange(d)
       }}
-      className="flex-1 bg-transparent text-[12.5px] font-medium outline-none"
-      style={{ color: value ? "#22d3ee" : "#cbd5e1", colorScheme: "dark" }}
+      className="flex-1 bg-transparent text-[12.5px] font-medium text-foreground outline-none dark:[color-scheme:dark]"
     />
     {value && (
-      <button type="button" onClick={() => onChange(undefined)}>
-        <X className="size-3 text-[#22d3ee] transition-colors hover:text-white" />
+      <button
+        type="button"
+        onClick={() => onChange(undefined)}
+        aria-label="Effacer la date"
+      >
+        <X className="size-3 text-muted-foreground transition-colors hover:text-foreground" />
       </button>
     )}
   </div>
 )
+
+/* ───────────── Composant principal ───────────── */
 
 export const Filtre = ({
   dataCategories,
@@ -148,46 +188,24 @@ export const Filtre = ({
     updateStatut,
     updateTri,
   } = useFiltre()
-  // Variable pour savoir s'il y a un filtre afin d'afficher le boutton "Réinitialiser les filtres"
+
+  const selectedCatLabel =
+    categorie && categorie !== "toutes_les_categories" ? categorie : undefined
+  const selectedStatutLabel =
+    statut && statut !== "tous_les_statuts" ? statut : undefined
+  const selectedThemeLabel =
+    theme && theme !== "tous_les_themes" ? theme : undefined
+
+  // Affiche le bouton "Réinitialiser les filtres" s'il y a au moins un filtre
   const hasFilters =
-    (categorie && categorie !== "toutes_les_categories") ||
-    (statut && statut !== "tous_les_statuts") ||
-    (theme && theme !== "tous_les_themes") ||
+    !!selectedCatLabel ||
+    !!selectedStatutLabel ||
+    !!selectedThemeLabel ||
     !!mots_cles ||
     !!annee ||
     !!date_debut ||
     !!date_fin
 
-  const renderThemeItems = (themes: ThemeType[], depth = 0): React.ReactNode[] => {
-    return themes.flatMap((t) => {
-      const hasChildren = t.sous_themes && t.sous_themes.length > 0
-
-      const item = (
-        <DropdownMenuItem
-          key={t.id}
-          onClick={() => updateTheme(t.nom ?? "")}
-          className={menuItemBase}
-          style={{ paddingLeft: 12 + depth * 16 }}
-        >
-          <CheckIcon visible={t.nom === selectedThemeLabel} />
-          {depth > 0 && (
-            <span className="shrink-0 text-slate-500">└─</span>
-          )}
-          <span className={depth === 0 ? "font-semibold" : undefined}>
-            {t.nom}
-          </span>
-        </DropdownMenuItem>
-      )
-
-      if (!hasChildren) {
-        return [item]
-      }
-
-      return [item, ...renderThemeItems(t.sous_themes, depth + 1)]
-    })
-  }
-
-  // Fonction pour effacer tous les filtres
   const clearAll = () => {
     updateCategorie(undefined)
     updateTheme(undefined)
@@ -198,77 +216,69 @@ export const Filtre = ({
     updateAnnee(undefined)
   }
 
-  const selectedCatLabel =
-    categorie && categorie !== "toutes_les_categories" ? categorie : undefined
-  const selectedStatutLabel =
-    statut && statut !== "tous_les_statuts" ? statut : undefined
-  const selectedThemeLabel =
-    theme && theme !== "tous_les_themes" ? theme : undefined
+  const renderThemeItems = (
+    themes: ThemeType[],
+    depth = 0
+  ): React.ReactNode[] =>
+    themes.flatMap((t) => {
+      const item = (
+        <DropdownMenuItem
+          key={t.id}
+          onClick={() => updateTheme(t.nom ?? "")}
+          className={menuItemBase}
+          style={{ paddingLeft: 12 + depth * 16 }}
+        >
+          <CheckIcon visible={t.nom === selectedThemeLabel} />
+          {depth > 0 && (
+            <span className="shrink-0 text-muted-foreground">└─</span>
+          )}
+          <span className={depth === 0 ? "font-semibold" : undefined}>
+            {t.nom}
+          </span>
+        </DropdownMenuItem>
+      )
 
-  const inputStyle = {
-    background: "rgba(255,255,255,0.05)",
-    borderColor: "rgba(255,255,255,0.12)",
-    height: 38,
-  }
-
-  const labelStyle =
-    "mb-1.5 block text-[11px] font-semibold uppercase tracking-widest text-slate-400"
-
-  // useEffect(() => {
-  //   if (!docTrouver && docTrouver != 0) return
-  //   toast.info(`${docTrouver} texte${docTrouver > 1 ? "s" : ""}`, {
-  //     duration: 2000, // 1,5 secondes
-  //   })
-  // }, [
-  //   hasFilters,
-  //   annee,
-  //   categorie,
-  //   statut,
-  //   date_debut,
-  //   date_fin,
-  //   mots_cles,
-  //   theme,
-  // ])
+      return t.sous_themes && t.sous_themes.length > 0
+        ? [item, ...renderThemeItems(t.sous_themes, depth + 1)]
+        : [item]
+    })
 
   return (
-    <div className="rounded-[5px] bg-[#2A3A52] p-5">
-      {/* ── Row 1: Mots clés | Catégorie | Thème | Statut ── */}
+    <div className="rounded-[5px] border border-border bg-card p-5 text-card-foreground">
       <Toaster position="top-center" />
+
+      {/* ── Row 1: Mots clés | Catégorie | Thème | Statut ── */}
       <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Mots clés */}
         <div>
           <label className={labelStyle}>Mots clés :</label>
           <div
-            className="flex items-center gap-2 rounded-md border px-3 transition-colors"
-            style={{
-              ...inputStyle,
-              borderColor: mots_cles ? "#22d3ee" : "rgba(255,255,255,0.12)",
-            }}
-            onFocusCapture={(e) => {
-              e.currentTarget.style.borderColor = "#22d3ee"
-              e.currentTarget.style.background = "rgba(34,211,238,0.06)"
-            }}
-            onBlurCapture={(e) => {
-              if (!mots_cles) {
-                e.currentTarget.style.borderColor = "rgba(255,255,255,0.12)"
-                e.currentTarget.style.background = "rgba(255,255,255,0.05)"
-              }
-            }}
+            className={cn(
+              fieldBase,
+              fieldFocus,
+              "flex items-center gap-2 px-3",
+              mots_cles && "border-primary"
+            )}
           >
             <Search
-              className="size-3.5 shrink-0"
-              style={{ color: mots_cles ? "#22d3ee" : "#64748b" }}
+              className={cn(
+                "size-3.5 shrink-0",
+                mots_cles ? "text-primary" : "text-muted-foreground"
+              )}
             />
             <input
               placeholder="Rechercher…"
               value={mots_cles ?? ""}
               onChange={(e) => updateMotsCles(e.target.value || undefined)}
-              className="flex-1 bg-transparent text-[12.5px] font-medium text-slate-200 outline-none placeholder:text-slate-500"
-              style={{ height: 34 }}
+              className="h-full flex-1 bg-transparent text-[12.5px] font-medium text-foreground outline-none placeholder:text-muted-foreground"
             />
             {mots_cles && (
-              <button onClick={() => updateMotsCles(undefined)}>
-                <X className="size-3 text-slate-400 transition-colors hover:text-slate-200" />
+              <button
+                type="button"
+                onClick={() => updateMotsCles(undefined)}
+                aria-label="Effacer les mots clés"
+              >
+                <X className="size-3 text-muted-foreground transition-colors hover:text-foreground" />
               </button>
             )}
           </div>
@@ -279,22 +289,18 @@ export const Filtre = ({
           <label className={labelStyle}>Catégorie :</label>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <div>
-                <SelectTrigger
-                  label="Toutes les catégories"
-                  value={selectedCatLabel}
-                  active={!!selectedCatLabel}
-                />
-              </div>
+              <SelectTrigger
+                label="Toutes les catégories"
+                value={selectedCatLabel}
+                active={!!selectedCatLabel}
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
               sideOffset={4}
-              style={dropdownContentStyle}
+              className={dropdownPanel}
             >
-              <p className="px-3 pt-1 pb-1 text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase">
-                Catégorie
-              </p>
+              <p className={menuTitle}>Catégorie</p>
               <DropdownMenuItem
                 onClick={() => {
                   updateCategorie("toutes_les_categories")
@@ -317,11 +323,9 @@ export const Filtre = ({
                     {cat.nom}
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent
-                    style={{ ...dropdownContentStyle, minWidth: 160 }}
+                    className={cn(dropdownPanel, "min-w-[160px]")}
                   >
-                    <p className="px-3 pt-1 pb-1 text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase">
-                      Statut
-                    </p>
+                    <p className={menuTitle}>Statut</p>
                     <DropdownMenuItem
                       onClick={() => {
                         updateCategorie(cat.nom ?? "")
@@ -334,35 +338,19 @@ export const Filtre = ({
                       />
                       Tous les statuts
                     </DropdownMenuItem>
-                    {dataStatuts.map((s) => {
-                      const meta = s.nom ? statutColors[s.nom] : undefined
-                      return (
-                        <DropdownMenuItem
-                          key={s.id}
-                          onClick={() => {
-                            updateCategorie(cat.nom ?? "")
-                            updateStatut(s.nom ?? "")
-                          }}
-                          className={menuItemBase}
-                        >
-                          <CheckIcon visible={statut === s.nom} />
-                          {meta ? (
-                            <span
-                              className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold"
-                              // style={{ background: meta.bg, color: meta.text }}
-                            >
-                              <span
-                                className="size-1.5 shrink-0 rounded-full"
-                                style={{ background: meta.dot }}
-                              />
-                              {s.nom}
-                            </span>
-                          ) : (
-                            s.nom
-                          )}
-                        </DropdownMenuItem>
-                      )
-                    })}
+                    {dataStatuts.map((s) => (
+                      <DropdownMenuItem
+                        key={s.id}
+                        onClick={() => {
+                          updateCategorie(cat.nom ?? "")
+                          updateStatut(s.nom ?? "")
+                        }}
+                        className={menuItemBase}
+                      >
+                        <CheckIcon visible={statut === s.nom} />
+                        <StatutBadge nom={s.nom ?? ""} />
+                      </DropdownMenuItem>
+                    ))}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
               ))}
@@ -375,35 +363,25 @@ export const Filtre = ({
           <label className={labelStyle}>Thème :</label>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <div>
-                <SelectTrigger
-                  label="Tous les thèmes"
-                  value={selectedThemeLabel}
-                  active={!!selectedThemeLabel}
-                />
-              </div>
+              <SelectTrigger
+                label="Tous les thèmes"
+                value={selectedThemeLabel}
+                active={!!selectedThemeLabel}
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
               sideOffset={4}
-              style={{
-                ...dropdownContentStyle,
-                maxHeight: 320,
-                overflowY: "auto",
-              }}
+              className={cn(dropdownPanel, "max-h-80 overflow-y-auto")}
             >
-              <p className="px-3 pt-1 pb-1 text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase">
-                Theme
-              </p>
-
+              <p className={menuTitle}>Thème</p>
               <DropdownMenuItem
                 onClick={() => updateTheme(undefined)}
                 className={menuItemBase}
               >
                 <CheckIcon visible={!theme || theme === "tous_les_themes"} />
-                Tous les themes
+                Tous les thèmes
               </DropdownMenuItem>
-
               {renderThemeItems(dataThemes)}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -414,22 +392,18 @@ export const Filtre = ({
           <label className={labelStyle}>Statut :</label>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <div>
-                <SelectTrigger
-                  label="Tous les statuts"
-                  value={selectedStatutLabel}
-                  active={!!selectedStatutLabel}
-                />
-              </div>
+              <SelectTrigger
+                label="Tous les statuts"
+                value={selectedStatutLabel}
+                active={!!selectedStatutLabel}
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
               sideOffset={4}
-              style={dropdownContentStyle}
+              className={dropdownPanel}
             >
-              <p className="px-3 pt-1 pb-1 text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase">
-                Statut
-              </p>
+              <p className={menuTitle}>Statut</p>
               <DropdownMenuItem
                 onClick={() => updateStatut("tous_les_statuts")}
                 className={menuItemBase}
@@ -437,63 +411,36 @@ export const Filtre = ({
                 <CheckIcon visible={!statut || statut === "tous_les_statuts"} />
                 Tous les statuts
               </DropdownMenuItem>
-              {dataStatuts.map((s) => {
-                const meta = s.nom ? statutColors[s.nom] : undefined
-                return (
-                  <DropdownMenuItem
-                    key={s.id}
-                    onClick={() => updateStatut(s.nom ?? "")}
-                    className={menuItemBase}
-                  >
-                    <CheckIcon visible={statut === s.nom} />
-                    {meta ? (
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-                        // style={{ background: meta.bg, color: meta.text }}
-                      >
-                        <span
-                          className="size-1.5 shrink-0 rounded-full"
-                          style={{ background: meta.dot }}
-                        />
-                        {s.nom}
-                      </span>
-                    ) : (
-                      s.nom
-                    )}
-                  </DropdownMenuItem>
-                )
-              })}
+              {dataStatuts.map((s) => (
+                <DropdownMenuItem
+                  key={s.id}
+                  onClick={() => updateStatut(s.nom ?? "")}
+                  className={menuItemBase}
+                >
+                  <CheckIcon visible={statut === s.nom} />
+                  <StatutBadge nom={s.nom ?? ""} />
+                </DropdownMenuItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
 
       {/* ── Divider ── */}
-      <div
-        className="my-4 border-t"
-        style={{ borderColor: "rgba(255,255,255,0.07)" }}
-      />
+      <div className="my-4 border-t border-border" />
 
       {/* ── Row 2: Du | Au | Année | Afficher par ── */}
       <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Du */}
         <div>
           <label className={labelStyle}>Du :</label>
-          <DateInput
-            value={date_debut}
-            onChange={updateDateDebut}
-            max={date_fin}
-          />
+          <DateInput value={date_debut} onChange={updateDateDebut} max={date_fin} />
         </div>
 
         {/* Au */}
         <div>
           <label className={labelStyle}>Au :</label>
-          <DateInput
-            value={date_fin}
-            onChange={updateDateFin}
-            min={date_debut}
-          />
+          <DateInput value={date_fin} onChange={updateDateFin} min={date_debut} />
         </div>
 
         {/* Année */}
@@ -501,22 +448,18 @@ export const Filtre = ({
           <label className={labelStyle}>Année :</label>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <div>
-                <SelectTrigger
-                  label="Toutes les années"
-                  value={annee ? "" + annee : "Toutes les années"}
-                  active={!!annee}
-                />
-              </div>
+              <SelectTrigger
+                label="Toutes les années"
+                value={annee ? String(annee) : undefined}
+                active={!!annee}
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
               sideOffset={4}
-              style={dropdownContentStyle}
+              className={dropdownPanel}
             >
-              <p className="px-3 pt-1 pb-1 text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase">
-                Année
-              </p>
+              <p className={menuTitle}>Année</p>
               <DropdownMenuItem
                 onClick={() => updateAnnee(undefined)}
                 className={menuItemBase}
@@ -524,48 +467,41 @@ export const Filtre = ({
                 <CheckIcon visible={!annee} />
                 Toutes les années
               </DropdownMenuItem>
-              {DECADES.map((decade) => (
-                <DropdownMenuSub key={decade.label}>
-                  <DropdownMenuSubTrigger
-                    className={menuItemBase}
-                    style={{
-                      color: decade.years.some((y) => y === annee)
-                        ? "#22d3ee"
-                        : undefined,
-                    }}
-                  >
-                    <span
-                      className="size-3.5 shrink-0 rounded"
-                      style={{
-                        border: "1.5px solid",
-                        borderColor: decade.years.some((y) => y === annee)
-                          ? "#22d3ee"
-                          : "rgba(255,255,255,0.2)",
-                      }}
-                    />
-                    {decade.label}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent
-                    style={{ ...dropdownContentStyle, minWidth: 130 }}
-                  >
-                    {decade.years.map((year) => (
-                      <DropdownMenuItem
-                        key={year}
-                        onClick={() => updateAnnee(year)}
-                        className={
-                          menuItemBase +
-                          ` ${annee === year ? "text-[#22d3ee]" : undefined}`
-                        }
-                      >
-                        <Check
-                          className={`size-3.5 shrink-0 text-[#22d3ee] ${annee === year ? "opacity-100" : "opacity-0"}`}
-                        />
-                        {year}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              ))}
+              {DECADES.map((decade) => {
+                const decadeActive = decade.years.some((y) => y === annee)
+                return (
+                  <DropdownMenuSub key={decade.label}>
+                    <DropdownMenuSubTrigger
+                      className={cn(menuItemBase, decadeActive && "text-primary")}
+                    >
+                      <span
+                        className={cn(
+                          "size-3.5 shrink-0 rounded border-[1.5px]",
+                          decadeActive ? "border-primary" : "border-border"
+                        )}
+                      />
+                      {decade.label}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent
+                      className={cn(dropdownPanel, "min-w-[130px]")}
+                    >
+                      {decade.years.map((year) => (
+                        <DropdownMenuItem
+                          key={year}
+                          onClick={() => updateAnnee(year)}
+                          className={cn(
+                            menuItemBase,
+                            annee === year && "text-primary"
+                          )}
+                        >
+                          <CheckIcon visible={annee === year} />
+                          {year}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )
+              })}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -575,26 +511,22 @@ export const Filtre = ({
           <label className={labelStyle}>Afficher par :</label>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <div>
-                <SelectTrigger
-                  label="Plus récent au plus ancien"
-                  value={
-                    tri === "recent"
-                      ? "Plus récent au plus ancien"
-                      : "Plus ancien au plus récent"
-                  }
-                  active={false}
-                />
-              </div>
+              <SelectTrigger
+                label="Plus récent au plus ancien"
+                value={
+                  tri === "ancien"
+                    ? "Plus ancien au plus récent"
+                    : "Plus récent au plus ancien"
+                }
+                active={false}
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
               sideOffset={4}
-              style={dropdownContentStyle}
+              className={dropdownPanel}
             >
-              <p className="px-3 pt-1 pb-1 text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase">
-                Tri
-              </p>
+              <p className={menuTitle}>Tri</p>
               {[
                 { value: "recent", label: "Plus récent au plus ancien" },
                 { value: "ancien", label: "Plus ancien au plus récent" },
@@ -617,8 +549,9 @@ export const Filtre = ({
       {hasFilters && (
         <div className="mt-4 flex justify-end">
           <button
+            type="button"
             onClick={clearAll}
-            className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-semibold text-red-400 transition-colors hover:bg-red-400/10 hover:text-red-300"
+            className="flex items-center gap-1.5 rounded-md border border-destructive/40 px-3 py-1.5 text-[12px] font-semibold text-destructive transition-colors hover:bg-destructive/10"
           >
             <X className="size-3.5" />
             Réinitialiser les filtres

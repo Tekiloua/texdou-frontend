@@ -42,20 +42,24 @@ import {
 } from "@/components/ui/tooltip"
 import { useAuthStore } from "@/store/useAuthStore"
 
+// Classes partagées (tokens shadcn) — identiques à la page "Statut de texte".
+const BTN_OUTLINE =
+  "border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground"
+
 const STATUT_STYLES: Record<string, string> = {
   "En vigueur": "bg-emerald-50 text-emerald-700 border-emerald-200",
-  Abrogé: "bg-slate-100 text-slate-500 border-slate-50/60",
+  Abrogé: "bg-muted text-muted-foreground border-border",
   Suspendu: "bg-amber-50 text-amber-700 border-amber-200",
 }
 
 const DOT_STYLES: Record<string, string> = {
   "En vigueur": "bg-emerald-500",
-  Abrogé: "bg-slate-400",
+  Abrogé: "bg-muted-foreground",
   Suspendu: "bg-amber-500",
 }
 
-const STATUT_STYLES_DEFAULT = "bg-slate-100 text-slate-500 border-slate-50/60"
-const DOT_STYLES_DEFAULT = "bg-slate-400"
+const STATUT_STYLES_DEFAULT = "bg-muted text-muted-foreground border-border"
+const DOT_STYLES_DEFAULT = "bg-muted-foreground"
 
 export const TextesTable = React.memo(function TextesTable({
   items,
@@ -91,55 +95,55 @@ export const TextesTable = React.memo(function TextesTable({
           jamais, faute de hauteur limitée) plutôt qu'au div ci-dessous qui,
           lui, scrolle réellement — d'où le header qui ne restait pas fixe. */}
       <div
-        className={`mx-auto max-w-7xl rounded-xl border border-foreground/20 bg-card px-4 py-6`}
+        className={`mx-auto max-w-7xl rounded-xl border bg-card px-4 py-2 text-card-foreground shadow-sm`}
       >
         <div className="[&_[data-slot=table-container]]:overflow-visible">
           <Table>
-            <TableHeader className="sticky top-0 z-10 bg-card">
-              <TableRow className="border-slate-50/20">
+            <TableHeader className="sticky top-0 z-10 bg-muted">
+              <TableRow className="hover:bg-transparent">
                 {user?.role != "normal" && (
                   <TableHead className="w-7 pl-6">
                     <Checkbox
                       checked={allChecked}
                       onCheckedChange={onToggleAll}
                       aria-label="Tout sélectionner"
-                      className="border border-slate-800"
+                      className="border-foreground/40 shadow-xs"
                     />
                   </TableHead>
                 )}
                 <TableHead></TableHead>
-                <TableHead className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                <TableHead className="font-medium">
                   Titre
                 </TableHead>
-                <TableHead className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                <TableHead className="font-medium">
                   Catégorie
                 </TableHead>
-                <TableHead className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                <TableHead className="font-medium">
                   Statut
                 </TableHead>
-                <TableHead className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                <TableHead className="font-medium">
                   Thème
                 </TableHead>
-                <TableHead className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                <TableHead className="font-medium">
                   Mise en vigueur
                 </TableHead>
                 {/* {user?.role != "normal" && (
-                  <TableHead className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                  <TableHead className="font-medium">
                     Qualité Doc.
                   </TableHead>
                 )} */}
                 {user?.role != "normal" && (
-                  <TableHead className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                  <TableHead className="font-medium">
                     Public
                   </TableHead>
                 )}
                 {user?.role != "normal" && (
-                  <TableHead className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                  <TableHead className="font-medium">
                     RAG
                   </TableHead>
                 )}
                 {user?.role != "normal" && (
-                  <TableHead className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                  <TableHead className="font-medium">
                     Action
                   </TableHead>
                 )}
@@ -150,7 +154,6 @@ export const TextesTable = React.memo(function TextesTable({
                 ? Array.from({ length: 8 }).map((_, i) => (
                     <TableRow
                       key={`skeleton-${i}`}
-                      className="border-slate-100"
                     >
                       <TableCell className="pl-6">
                         <Skeleton className="size-4 rounded" />
@@ -191,14 +194,14 @@ export const TextesTable = React.memo(function TextesTable({
                       <React.Fragment key={t.id}>
                         <TableRow
                           className={cn(
-                            "border-slate-100 transition-colors hover:bg-teal-50/40",
-                            checked && "bg-teal-50/60 hover:bg-teal-50/60"
+                            "transition-colors hover:bg-muted/50",
+                            checked && "bg-muted hover:bg-muted"
                           )}
                         >
                           {user?.role != "normal" && (
                             <TableCell className="pl-6 align-top">
                               <Checkbox
-                                className="border border-slate-800"
+                                className="border-foreground/40 shadow-xs"
                                 checked={checked}
                                 onCheckedChange={() => onToggleOne(t.id)}
                                 aria-label={`Sélectionner ${t.titre}`}
@@ -211,7 +214,7 @@ export const TextesTable = React.memo(function TextesTable({
                             <TooltipTrigger className="cursor-pointer">
                               <TableCell className="align-top">
                                 <Link to={`/douane/texdou/${t.id}`}>
-                                  <button className="text-left text-sm leading-snug font-medium text-teal-700 underline-offset-2 hover:text-teal-800 hover:underline">
+                                  <button className="text-left text-sm leading-snug font-medium text-primary underline-offset-2 hover:text-primary/80 hover:underline">
                                     {user?.role != "normal"
                                       ? t.titre.length > 30
                                         ? `${decodeTitle(t.titre).slice(0, 30)}…`
@@ -228,7 +231,7 @@ export const TextesTable = React.memo(function TextesTable({
                             </TooltipContent>
                           </Tooltip>
 
-                          <TableCell className="align-top text-sm text-slate-600">
+                          <TableCell className="align-top text-sm text-muted-foreground">
                             {t.categorie}
                           </TableCell>
                           <TableCell className="align-top">
@@ -250,7 +253,7 @@ export const TextesTable = React.memo(function TextesTable({
                           </TableCell>
                           <Tooltip>
                             <TooltipTrigger className="cursor-pointer">
-                              <TableCell className="align-top text-sm text-slate-600">
+                              <TableCell className="align-top text-sm text-muted-foreground">
                                 {t.themes.length > 0
                                   ? t.themes.join(", ").slice(0, 30) + "…"
                                   : "—"}
@@ -264,19 +267,19 @@ export const TextesTable = React.memo(function TextesTable({
                               </p>
                             </TooltipContent>
                           </Tooltip>
-                          <TableCell className="align-top text-sm text-slate-600">
+                          <TableCell className="align-top text-sm text-muted-foreground">
                             {t.dateMiseEnVigueur || "—"}
                           </TableCell>
                           {/* {user?.role != "normal" && (
                             <TableCell>
                               Bonne{" "}
-                              <InfoIcon className="ml-1 inline h-3 w-3 text-slate-400" />
+                              <InfoIcon className="ml-1 inline h-3 w-3 text-muted-foreground" />
                             </TableCell>
                           )} */}
                           {user?.role != "normal" && (
                             <TableCell>
                               <Checkbox
-                                className="border border-slate-800"
+                                className="border-foreground/40 shadow-xs"
                                 checked={t.publish === 1}
                                 onCheckedChange={() =>
                                   onAskTogglePublish(t.id, t.titre, t.publish)
@@ -288,7 +291,7 @@ export const TextesTable = React.memo(function TextesTable({
                             <TableCell>
                               {t.hasDocuments ? (
                                 <Checkbox
-                                  className="border border-slate-800"
+                                  className="border-foreground/40 shadow-xs"
                                   checked={t.rag === 1}
                                   onCheckedChange={() =>
                                     onAskToggleRag(t.id, t.titre, t.rag)
@@ -296,7 +299,7 @@ export const TextesTable = React.memo(function TextesTable({
                                   aria-label={`Inclure ${t.titre} dans le RAG`}
                                 />
                               ) : (
-                                <span className="text-xs text-slate-400 italic">
+                                <span className="text-xs text-muted-foreground italic">
                                   NonDispo
                                 </span>
                               )}
@@ -307,7 +310,7 @@ export const TextesTable = React.memo(function TextesTable({
                             <TableCell className="align-top">
                               <Link
                                 to={`/douane/backoffice/edit-texte/${t.id}`}
-                                className="inline-flex h-8 w-12 items-center justify-center rounded-md border border-b-4 border-border text-foreground/90 transition-colors hover:bg-cyan-50 hover:text-cyan-700"
+                                className={`inline-flex h-8 w-12 items-center justify-center rounded-md transition-colors ${BTN_OUTLINE}`}
                                 title="Modifier ce texte"
                                 aria-label={`Modifier ${t.titre}`}
                               >
@@ -316,7 +319,7 @@ export const TextesTable = React.memo(function TextesTable({
                             </TableCell>
                           )}
                         </TableRow>
-                        <TableRow className="border-slate-100 hover:bg-transparent">
+                        <TableRow className="hover:bg-transparent">
                           <TableCell colSpan={11} className="p-0">
                             <TexteDocumentsAccordion
                               documents={documentsByTexte.get(t.id) ?? []}
@@ -334,19 +337,19 @@ export const TextesTable = React.memo(function TextesTable({
       {/* Empty state */}
       {items.length === 0 && (
         <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-600">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <Sparkles className="h-6 w-6" />
           </div>
-          <p className="text-sm font-medium text-slate-700">
+          <p className="text-sm font-medium text-foreground">
             Aucun texte ne correspond à ces filtres
           </p>
-          <p className="max-w-sm text-sm text-slate-500">
+          <p className="max-w-sm text-sm text-muted-foreground">
             Essayez d'ajuster votre recherche ou vos filtres, ou
             réinitialisez-les pour revoir tous les textes.
           </p>
           <Button
             variant="outline"
-            className="mt-1 gap-2 border-slate-50/60"
+            className={`mt-1 gap-2 ${BTN_OUTLINE}`}
             onClick={onResetFilters}
           >
             <Filter className="h-4 w-4" />
@@ -386,7 +389,7 @@ function TexteDocumentsAccordion({ documents }: { documents: DocumentType[] }) {
         className="px-6 pb-3"
       >
         <AccordionItem value="documents" className="border-none">
-          <AccordionTrigger className="py-1 text-xs font-medium text-slate-500 uppercase hover:no-underline">
+          <AccordionTrigger className="py-1 text-xs font-medium text-muted-foreground uppercase hover:no-underline">
             Documents liés ({documents.length})
           </AccordionTrigger>
           <AccordionContent>
@@ -396,10 +399,10 @@ function TexteDocumentsAccordion({ documents }: { documents: DocumentType[] }) {
                   key={doc.id}
                   type="button"
                   onClick={() => setOpenDocument(doc)}
-                  className="flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50/60 px-3 py-1.5 text-left transition-colors hover:border-teal-200 hover:bg-teal-50/60"
+                  className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-1.5 text-left transition-colors hover:bg-accent"
                 >
-                  <FileText className="size-3.5 shrink-0 text-slate-400" />
-                  <span className="truncate text-sm text-slate-700">
+                  <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate text-sm text-foreground">
                     {doc.nom?.substring(0, 50) ?? "—"}
                   </span>
                 </button>
@@ -416,7 +419,7 @@ function TexteDocumentsAccordion({ documents }: { documents: DocumentType[] }) {
         <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-6xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <FileText className="size-4 shrink-0 text-slate-400" />
+              <FileText className="size-4 shrink-0 text-muted-foreground" />
               <span className="truncate">{openDocument?.nom ?? "—"}</span>
             </DialogTitle>
             <DialogDescription>Métriques de qualité par page</DialogDescription>
@@ -453,7 +456,7 @@ function DocumentQualiteTable({ documentId }: { documentId: number }) {
 
   if (error || !data || data.length === 0) {
     return (
-      <p className="pb-2 text-xs text-slate-400 italic">
+      <p className="pb-2 text-xs text-muted-foreground italic">
         Aucune donnée de qualité pour ce document.
       </p>
     )
@@ -464,10 +467,10 @@ function DocumentQualiteTable({ documentId }: { documentId: number }) {
       {data.map((q) => (
         <div
           key={q.id}
-          className="w-full rounded-lg border border-slate-200 bg-white p-3"
+          className="w-full rounded-lg border bg-card p-3"
         >
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               Page {q.page}
             </span>
             <Badge
@@ -508,10 +511,10 @@ function QualiteMetric({
 }) {
   return (
     <div className="flex items-center gap-0.5">
-      <span className="text-[11px] font-medium tracking-wide text-slate-400 uppercase">
+      <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
         {label} :
       </span>
-      <span className="text-sm font-medium text-slate-700">{value}</span>
+      <span className="text-sm font-medium text-foreground">{value}</span>
     </div>
   )
 }

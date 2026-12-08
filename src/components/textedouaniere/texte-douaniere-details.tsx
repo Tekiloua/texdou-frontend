@@ -48,8 +48,7 @@ export const TexteDouaniereDetails = () => {
     <div
       className="min-h-screen px-3 py-5 sm:px-4 sm:py-8 md:px-10 lg:px-16"
       style={{
-        background: "#F0F4FF",
-        fontFamily: "'Plus Jakarta Sans', sans-serif",
+        background: "var(--background)",
       }}
     >
       <div className="mx-auto max-w-5xl">
@@ -57,8 +56,8 @@ export const TexteDouaniereDetails = () => {
 
         {isLoading && (
           <div
-            className="rounded-4 overflow-hidden border bg-white"
-            style={{ borderColor: "#E4E9F7" }}
+            className="overflow-hidden rounded-xl border bg-card"
+            style={{ borderColor: "var(--border)" }}
           >
             <LoadingState />
           </div>
@@ -66,8 +65,8 @@ export const TexteDouaniereDetails = () => {
 
         {!isLoading && (error || !data) && (
           <div
-            className="rounded-4 overflow-hidden border bg-white"
-            style={{ borderColor: "#E4E9F7" }}
+            className="overflow-hidden rounded-xl border bg-card"
+            style={{ borderColor: "var(--border)" }}
           >
             <ErrorState error={error} />
           </div>
@@ -86,7 +85,7 @@ const BackLink = () => {
     <button
       type="button"
       onClick={() => navigate(-1)}
-      className="mb-4 inline-flex items-center gap-1.5 rounded-[12px] border border-primary/40 px-2.5 py-1.5 text-[10px] font-bold tracking-wide uppercase no-underline transition-all hover:bg-slate-200 sm:mb-6 sm:gap-2 sm:px-3 sm:py-2 sm:text-xs sm:tracking-widest"
+      className="mb-4 inline-flex items-center gap-1.5 rounded-md border border-solid border-foreground/30 bg-background text-foreground shadow-xs px-2.5 py-1.5 text-[10px] font-bold tracking-wide uppercase no-underline transition-all hover:bg-accent hover:text-accent-foreground sm:mb-6 sm:gap-2 sm:px-3 sm:py-2 sm:text-xs sm:tracking-widest"
     >
       <ArrowLeft className="size-3 shrink-0 sm:size-3.5" />
       <span className="whitespace-nowrap">Retour aux documents</span>
@@ -99,11 +98,11 @@ const TabsNav = () => {
 
   return (
     <div
-      className="rounded-4 overflow-hidden border bg-white"
-      style={{ borderColor: "#E4E9F7" }}
+      className="overflow-hidden rounded-xl border bg-card"
+      style={{ borderColor: "var(--border)" }}
     >
       {/* Tab bar */}
-      <div className="flex border-b" style={{ borderColor: "#E4E9F7" }}>
+      <div className="flex border-b" style={{ borderColor: "var(--border)" }}>
         {tabs.map(({ value, label, icon: Icon }) => (
           <button
             key={value}
@@ -113,13 +112,13 @@ const TabsNav = () => {
             style={
               active === value
                 ? {
-                    borderColor: "#4F7EF7",
-                    color: "#4F7EF7",
-                    background: "#fafbff",
+                    borderColor: "var(--primary)",
+                    color: "var(--primary)",
+                    background: "var(--muted)",
                   }
                 : {
                     borderColor: "transparent",
-                    color: "#8892B0",
+                    color: "var(--muted-foreground)",
                     background: "transparent",
                   }
             }
@@ -186,7 +185,7 @@ const useLiensUtiles = () => {
 
 const LoadingState = () => (
   <div className="flex h-60 items-center justify-center">
-    <LoaderCircle className="animate-spin" style={{ color: "#4F7EF7" }} />
+    <LoaderCircle className="animate-spin" style={{ color: "var(--primary)" }} />
   </div>
 )
 
@@ -195,9 +194,9 @@ const ErrorState = ({ error }: { error?: unknown }) => {
   return (
     <div
       className="flex h-60 flex-col items-center justify-center gap-2 text-center"
-      style={{ color: "#8892B0" }}
+      style={{ color: "var(--muted-foreground)" }}
     >
-      <FileText className="size-8" style={{ color: "#8892B0" }} />
+      <FileText className="size-8" style={{ color: "var(--muted-foreground)" }} />
       <p className="text-sm font-semibold">
         {isNotFound
           ? "Texte introuvable"
@@ -209,21 +208,21 @@ const ErrorState = ({ error }: { error?: unknown }) => {
 
 const DocHeader = ({ texte }: { texte: TexteType }) => {
   const statusStyle = statusStyles[texte.statut_id ?? 0] ?? {
-    pill: "bg-stone-100 text-stone-500",
+    pill: "bg-muted text-muted-foreground",
     dot: "#aaa",
   }
 
   return (
     <div
       className="mb-4 border-b pb-4 sm:mb-6 sm:pb-6"
-      style={{ borderColor: "#F0F4FF" }}
+      style={{ borderColor: "var(--background)" }}
     >
       {/* Meta badges */}
       <div className="mb-4 flex flex-wrap items-center gap-4 sm:gap-6">
         {texte.categorie && (
           <span
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold"
-            style={{ background: "#EBF2FF", color: "#185FA5" }}
+            style={{ background: "var(--muted)", color: "var(--foreground)" }}
           >
             <FileText className="size-4" />
             {texte.categorie}
@@ -232,7 +231,7 @@ const DocHeader = ({ texte }: { texte: TexteType }) => {
         {texte.statut && (
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${statusStyle.pill}`}
-            style={{ background: "#EBF2FF", color: "#185FA5" }}
+            style={{ background: "var(--muted)", color: "var(--foreground)" }}
           >
             <span
               className="inline-block rounded-full"
@@ -244,7 +243,7 @@ const DocHeader = ({ texte }: { texte: TexteType }) => {
         {texte.numero && (
           <span
             className="inline-flex items-center gap-1 rounded-full px-3 py-1 font-mono text-sm font-semibold"
-            style={{ background: "#EBF2FF", color: "#185FA5" }}
+            style={{ background: "var(--muted)", color: "var(--foreground)" }}
           >
             <Hash className="size-4" />
             {texte.numero}
@@ -254,10 +253,9 @@ const DocHeader = ({ texte }: { texte: TexteType }) => {
 
       {/* Title */}
       <h1
-        className="text-lg leading-snug font-extrabold sm:text-2xl md:text-3xl"
+        className="text-lg leading-snug font-extrabold sm:text-xl md:text-2xl"
         style={{
-          color: "#1A1D2E",
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
+          color: "var(--foreground)",
         }}
       >
         {decodeTitle(texte.titre)}
@@ -275,12 +273,11 @@ const Resume = () => {
   return (
     <div>
       <div
-        className="rounded-[12px] border-l-4 bg-[#F4F6FF] p-4 sm:p-5"
-        style={{ borderColor: "#4F7EF7" }}
+        className="rounded-lg bg-muted p-4 sm:p-5"
       >
         <p
-          className="mb-2 text-base text-blue-800 font-bold tracking-[0.2em] uppercase"
-          // style={{ color: "#185FA5" }}
+          className="mb-2 text-base font-semibold tracking-[0.2em] text-foreground uppercase"
+          // style={{ color: "var(--foreground)" }}
         >
           Résumé
         </p>
@@ -289,7 +286,7 @@ const Resume = () => {
             {decodeTitle(data.resume)}
           </div>
         ) : (
-          <p className="text-sm italic" style={{ color: "#8892B0" }}>
+          <p className="text-sm italic" style={{ color: "var(--muted-foreground)" }}>
             Aucun résumé disponible.
           </p>
         )}
@@ -310,11 +307,11 @@ const Officiel = () => {
       {data.contenu_html ? (
         <div
           className="prose prose-sm text-sm leading-loose"
-          style={{ color: "#1A1D2E" }}
+          style={{ color: "var(--foreground)" }}
           dangerouslySetInnerHTML={{ __html: data.contenu_html }}
         />
       ) : (
-        <p className="text-sm italic" style={{ color: "#8892B0" }}>
+        <p className="text-sm italic" style={{ color: "var(--muted-foreground)" }}>
           Aucun contenu disponible.
         </p>
       )}
@@ -341,11 +338,11 @@ const References = () => {
         <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
           <div
             className="flex items-center justify-center rounded-[14px]"
-            style={{ width: 56, height: 56, background: "#EBF2FF" }}
+            style={{ width: 56, height: 56, background: "var(--muted)" }}
           >
-            <Link2 className="size-7" style={{ color: "#4F7EF7" }} />
+            <Link2 className="size-7" style={{ color: "var(--primary)" }} />
           </div>
-          <p className="text-sm font-semibold" style={{ color: "#6B7290" }}>
+          <p className="text-sm font-semibold" style={{ color: "var(--muted-foreground)" }}>
             Aucune référence n'est disponible pour ce texte.
           </p>
         </div>
@@ -364,19 +361,19 @@ const References = () => {
           const externalHref = ref.lien_url || "#"
 
           const sharedStyles = {
-            borderColor: "#E4E9F7",
-            color: "#1A1D2E",
+            borderColor: "var(--border)",
+            color: "var(--foreground)",
           }
 
           const hoverEnter = (
             e: React.MouseEvent<HTMLAnchorElement | HTMLElement>
           ) => {
-            ;(e.currentTarget as HTMLElement).style.borderColor = "#4F7EF7"
+            ;(e.currentTarget as HTMLElement).style.borderColor = "var(--primary)"
           }
           const hoverLeave = (
             e: React.MouseEvent<HTMLAnchorElement | HTMLElement>
           ) => {
-            ;(e.currentTarget as HTMLElement).style.borderColor = "#E4E9F7"
+            ;(e.currentTarget as HTMLElement).style.borderColor = "var(--border)"
           }
 
           const inner = (
@@ -384,16 +381,16 @@ const References = () => {
               {/* Icône */}
               <div
                 className="flex shrink-0 items-center justify-center rounded-[10px]"
-                style={{ width: 36, height: 36, background: "#EBF2FF" }}
+                style={{ width: 36, height: 36, background: "var(--muted)" }}
               >
-                <Link2 className="size-4" style={{ color: "#4F7EF7" }} />
+                <Link2 className="size-4" style={{ color: "var(--primary)" }} />
               </div>
 
               {/* Infos */}
               <div className="min-w-0 flex-1">
                 <p
                   className="truncate text-sm font-semibold"
-                  style={{ color: "#1A1D2E" }}
+                  style={{ color: "var(--foreground)" }}
                 >
                   {ref.titre || "Référence sans titre"}
                 </p>
@@ -401,7 +398,7 @@ const References = () => {
                   {ref.numero && (
                     <span
                       className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold"
-                      style={{ background: "#F4F6FF", color: "#8892B0" }}
+                      style={{ background: "var(--muted)", color: "var(--muted-foreground)" }}
                     >
                       <Hash className="size-2.5" />
                       {ref.numero}
@@ -410,7 +407,7 @@ const References = () => {
                   {ref.categorie && (
                     <span
                       className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                      style={{ background: "#EBF2FF", color: "#185FA5" }}
+                      style={{ background: "var(--muted)", color: "var(--foreground)" }}
                     >
                       {ref.categorie}
                     </span>
@@ -424,7 +421,7 @@ const References = () => {
                     </span>
                   )}
                   {ref.date_mise_en_vigueur && (
-                    <span className="text-[10px]" style={{ color: "#8892B0" }}>
+                    <span className="text-[10px]" style={{ color: "var(--muted-foreground)" }}>
                       En vigueur le {ref.date_mise_en_vigueur}
                     </span>
                   )}
@@ -485,11 +482,11 @@ const PdfView = () => {
         <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
           <div
             className="flex items-center justify-center rounded-[14px]"
-            style={{ width: 56, height: 56, background: "#EBF2FF" }}
+            style={{ width: 56, height: 56, background: "var(--muted)" }}
           >
-            <FileArchive className="size-7" style={{ color: "#4F7EF7" }} />
+            <FileArchive className="size-7" style={{ color: "var(--primary)" }} />
           </div>
-          <p className="text-sm font-semibold" style={{ color: "#6B7290" }}>
+          <p className="text-sm font-semibold" style={{ color: "var(--muted-foreground)" }}>
             Aucun document PDF n'est disponible pour ce texte.
           </p>
         </div>
@@ -507,13 +504,13 @@ const PdfView = () => {
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2.5 rounded-[12px] border-2 border-primary/40 p-3 text-sm font-semibold no-underline transition-all sm:gap-3 sm:p-4"
-              style={{ color: "#1A1D2E" }}
+              style={{ color: "var(--foreground)" }}
             >
               <div
                 className="flex shrink-0 items-center justify-center rounded-[10px]"
-                style={{ width: 36, height: 36, background: "#EBF2FF" }}
+                style={{ width: 36, height: 36, background: "var(--muted)" }}
               >
-                <FileTextIcon className="size-6" style={{ color: "#4F7EF7" }} />
+                <FileTextIcon className="size-6" style={{ color: "var(--primary)" }} />
               </div>
               <span className="truncate">{doc.nom || "Document sans nom"}</span>
               <Download className="ml-auto size-5" />
@@ -544,11 +541,11 @@ const LiensUtilesView = () => {
         <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
           <div
             className="flex items-center justify-center rounded-[14px]"
-            style={{ width: 56, height: 56, background: "#EBF2FF" }}
+            style={{ width: 56, height: 56, background: "var(--muted)" }}
           >
-            <ExternalLink className="size-7" style={{ color: "#4F7EF7" }} />
+            <ExternalLink className="size-7" style={{ color: "var(--primary)" }} />
           </div>
-          <p className="text-sm font-semibold" style={{ color: "#6B7290" }}>
+          <p className="text-sm font-semibold" style={{ color: "var(--muted-foreground)" }}>
             Aucun lien utile n'est disponible pour ce texte.
           </p>
         </div>
@@ -566,24 +563,24 @@ const LiensUtilesView = () => {
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2.5 rounded-[12px] border p-3 no-underline transition-all sm:gap-3 sm:p-4"
-              style={{ borderColor: "#E4E9F7", color: "#1A1D2E" }}
+              style={{ borderColor: "var(--border)", color: "var(--foreground)" }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = "#4F7EF7"
+                e.currentTarget.style.borderColor = "var(--primary)"
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = "#E4E9F7"
+                e.currentTarget.style.borderColor = "var(--border)"
               }}
             >
               <div
                 className="flex shrink-0 items-center justify-center rounded-[10px]"
-                style={{ width: 36, height: 36, background: "#EBF2FF" }}
+                style={{ width: 36, height: 36, background: "var(--muted)" }}
               >
-                <ExternalLink className="size-4" style={{ color: "#4F7EF7" }} />
+                <ExternalLink className="size-4" style={{ color: "var(--primary)" }} />
               </div>
               <div className="min-w-0 flex-1">
                 <p
                   className="truncate text-sm font-semibold"
-                  style={{ color: "#1A1D2E" }}
+                  style={{ color: "var(--foreground)" }}
                 >
                   {lien.titre || "Lien sans titre"}
                 </p>
@@ -591,7 +588,7 @@ const LiensUtilesView = () => {
                   {lien.entite && (
                     <span
                       className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                      style={{ background: "#EBF2FF", color: "#185FA5" }}
+                      style={{ background: "var(--muted)", color: "var(--foreground)" }}
                     >
                       {lien.entite}
                     </span>
@@ -599,7 +596,7 @@ const LiensUtilesView = () => {
                   {lien.url && (
                     <span
                       className="truncate text-[10px]"
-                      style={{ color: "#8892B0" }}
+                      style={{ color: "var(--muted-foreground)" }}
                     >
                       {lien.url}
                     </span>

@@ -1,0 +1,75 @@
+/* @name Brutal */
+/* Thème « Brutal » — gris béton, rouge sang, bordures noires, angles droits.
+   Mêmes variables que :root / .dark de index.css, seules les couleurs changent. */
+
+:root {
+  --background: oklch(0.9079 0 0);
+  --foreground: oklch(0.1579 0 0);
+  --card: oklch(0.8845 0 0);
+  --card-foreground: oklch(0.1579 0 0);
+  --popover: oklch(0.8845 0 0);
+  --popover-foreground: oklch(0.1579 0 0);
+  --primary: oklch(0.4463 0.1678 27.4784);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.3705 0 0);
+  --secondary-foreground: oklch(0.9619 0 0);
+  --muted: oklch(0.8452 0 0);
+  --muted-foreground: oklch(0.4184 0 0);
+  --accent: oklch(0.476 0.159 25.6357);
+  --accent-foreground: oklch(1 0 0);
+  --destructive: oklch(0.405 0.1551 27.811);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.2156 0 0);
+  --input: oklch(0.861 0 0);
+  --ring: oklch(0.4463 0.1678 27.4784);
+  --chart-1: oklch(0.4854 0.178 27.0398);
+  --chart-2: oklch(0.3211 0 0);
+  --chart-3: oklch(0.5103 0 0);
+  --chart-4: oklch(0.3489 0.123 26.4127);
+  --chart-5: oklch(0.2156 0 0);
+  --sidebar: oklch(0.8845 0 0);
+  --sidebar-foreground: oklch(0.1579 0 0);
+  --sidebar-primary: oklch(0.4463 0.1678 27.4784);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.8054 0 0);
+  --sidebar-accent-foreground: oklch(0.4463 0.1678 27.4784);
+  --sidebar-border: oklch(0.3211 0 0);
+  --sidebar-ring: oklch(0.4463 0.1678 27.4784);
+  --radius: 0rem;
+}
+
+.dark {
+  --background: oklch(0.1157 0 0);
+  --foreground: oklch(0.9389 0 0);
+  --card: oklch(0.1579 0 0);
+  --card-foreground: oklch(0.9389 0 0);
+  --popover: oklch(0.1579 0 0);
+  --popover-foreground: oklch(0.9389 0 0);
+  --primary: oklch(0.5164 0.2011 28.1378);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.2376 0 0);
+  --secondary-foreground: oklch(0.9234 0 0);
+  --muted: oklch(0.2156 0 0);
+  --muted-foreground: oklch(0.5982 0 0);
+  --accent: oklch(0.3956 0.142 26.6897);
+  --accent-foreground: oklch(1 0 0);
+  --destructive: oklch(0.3658 0.1447 28.451);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.3705 0 0);
+  --input: oklch(0.193 0 0);
+  --ring: oklch(0.5164 0.2011 28.1378);
+  --chart-1: oklch(0.5164 0.2011 28.1378);
+  --chart-2: oklch(0.4649 0 0);
+  --chart-3: oklch(0.6409 0 0);
+  --chart-4: oklch(0.405 0.1551 27.811);
+  --chart-5: oklch(0.2697 0 0);
+  --sidebar: oklch(0.1457 0 0);
+  --sidebar-foreground: oklch(0.8845 0 0);
+  --sidebar-primary: oklch(0.5164 0.2011 28.1378);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.2156 0 0);
+  --sidebar-accent-foreground: oklch(0.5875 0.2303 28.2622);
+  --sidebar-border: oklch(0.3211 0 0);
+  --sidebar-ring: oklch(0.5164 0.2011 28.1378);
+  --radius: 0rem;
+}

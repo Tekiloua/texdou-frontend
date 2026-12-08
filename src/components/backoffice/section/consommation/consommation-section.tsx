@@ -14,15 +14,19 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarRange,
+  Coins,
   Gauge,
   RotateCcw,
   User,
   Users,
 } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Skeleton } from "@/components/ui/skeleton"
 import { fetchConsommations, type Consommation } from "@/api/api"
+import { BTN_OUTLINE, BTN_PRIMARY, INPUT } from "./form-styles"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -124,12 +128,12 @@ const seriesLabel: Record<string, string> = {
 }
 
 const seriesColor: Record<string, string> = {
-  input: "#2563eb",
-  output: "#7c3aed",
-  total: "#059669",
+  input: "var(--chart-1)",
+  output: "var(--chart-2)",
+  total: "var(--chart-5)",
 }
 
-// ─── Tooltip custom (style shadcn) ─────────────────────────────────────────────
+// ─── Tooltip custom (tokens shadcn) ───────────────────────────────────────────
 
 interface TooltipEntry {
   dataKey?: string | number
@@ -157,8 +161,8 @@ function ConsommationTooltip({
   )
 
   return (
-    <div className="min-w-[160px] rounded-xl border border-border/60 bg-background/95 px-3.5 py-3 text-xs shadow-lg backdrop-blur-sm">
-      <p className="mb-2 font-semibold text-foreground">{label}</p>
+    <div className="min-w-40 rounded-lg border bg-popover px-3.5 py-3 text-xs text-popover-foreground shadow-md">
+      <p className="mb-2 font-semibold">{label}</p>
       <div className="space-y-1.5">
         {payload.map((entry) => {
           const key = String(entry.dataKey ?? entry.name ?? "")
@@ -166,25 +170,77 @@ function ConsommationTooltip({
           return (
             <div key={key} className="flex items-center gap-2">
               <span
-                className="h-2 w-2 shrink-0 rounded-full"
+                className="size-2 shrink-0 rounded-full"
                 style={{ backgroundColor: seriesColor[key] ?? entry.color }}
               />
               <span className="text-muted-foreground">
                 {seriesLabel[key] ?? key}
               </span>
-              <span className="ml-auto font-medium text-foreground tabular-nums">
+              <span className="ml-auto font-medium tabular-nums">
                 {formatNumber(value)}
               </span>
             </div>
           )
         })}
-        <div className="mt-1.5 flex items-center gap-2 border-t border-border/60 pt-1.5">
+        <div className="mt-1.5 flex items-center gap-2 border-t pt-1.5">
           <span className="text-muted-foreground">Total</span>
-          <span className="ml-auto font-semibold text-foreground tabular-nums">
+          <span className="ml-auto font-semibold tabular-nums">
             {formatNumber(total)}
           </span>
         </div>
       </div>
+    </div>
+  )
+}
+
+function StatCard({
+  title,
+  icon,
+  value,
+  full,
+  children,
+  valueClass = "",
+}: {
+  title: string
+  icon: React.ReactNode
+  value: string
+  full: string
+  children: React.ReactNode
+  valueClass?: string
+}) {
+  return (
+    <Card className="gap-2 py-5">
+      <CardHeader className="pb-0">
+        <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground [&>svg]:size-4">
+          {icon}
+          {title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p
+          className={`text-3xl font-semibold tabular-nums ${valueClass}`}
+          title={full}
+        >
+          {value}
+        </p>
+        <div className="mt-2">{children}</div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function ShareBar({ pct, barClass }: { pct: number; barClass: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+        <div
+          className={`h-full rounded-full ${barClass}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {pct}%
+      </span>
     </div>
   )
 }
@@ -212,9 +268,7 @@ export const ConsommationSection = () => {
     enabled: !dateError,
   })
 
-  // Filtrage côté client en filet de sécurité : garantit que l'intervalle de
-  // dates s'applique réellement même si l'API ne filtre pas (ou filtre mal)
-  // côté serveur.
+  // Filtrage côté client en filet de sécurité (si l'API ne filtre pas).
   const data = useMemo(
     () => filterByDateRange(rawData, dateDebut, dateFin),
     [rawData, dateDebut, dateFin]
@@ -241,7 +295,7 @@ export const ConsommationSection = () => {
   }
 
   const handleManualChange = (setter: (v: string) => void) => (v: string) => {
-    setActivePreset("all") // manual edit exits preset selection, but keeps dates as typed
+    setActivePreset("all")
     setter(v)
   }
 
@@ -259,17 +313,18 @@ export const ConsommationSection = () => {
     { key: "all", label: "Tout" },
   ]
 
+  const toggleClass = (active: boolean) =>
+    active ? BTN_PRIMARY : BTN_OUTLINE
+
   return (
-    <div className="space-y-4 bg-background px-14 py-3 h-full flex flex-col justify-center">
+    <div className="flex h-full flex-col gap-6 overflow-y-auto bg-background p-6 sm:p-8">
       {/* ── Titre ── */}
-      <div className="flex items-center gap-2">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/15 to-blue-500/15 text-emerald-600 dark:text-emerald-400">
-          <Gauge className="h-5 w-5" />
-        </div>
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <Gauge className="size-5" />
+        </span>
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">
-            Consommation
-          </h2>
+          <h1 className="text-xl font-semibold tracking-tight">Consommation</h1>
           <p className="text-sm text-muted-foreground">
             {onlyMine
               ? "Suivi de vos tokens utilisés par les appels au modèle"
@@ -278,76 +333,74 @@ export const ConsommationSection = () => {
         </div>
       </div>
 
-      {/* ── Filtre dates ── */}
-      <Card className="border border-b-foreground/20 bg-card rounded-xl">
-        <CardHeader>
+      {/* ── Filtres ── */}
+      <Card className="gap-4 py-5">
+        <CardHeader className="pb-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium tracking-wide text-muted-foreground uppercase">
-              <CalendarRange className="h-4 w-4" />
+            <CardTitle className="flex items-center gap-2 text-sm font-medium">
+              <CalendarRange className="size-4 text-muted-foreground" />
               Filtres
             </CardTitle>
             {hasFilter && (
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => applyPreset("all")}
-                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                className="text-muted-foreground"
               >
-                <RotateCcw className="h-3 w-3" />
+                <RotateCcw />
                 Réinitialiser
-              </button>
+              </Button>
             )}
           </div>
         </CardHeader>
-        <CardContent className="space-y-3">
-          {/* Portée : tous les utilisateurs / mes consommations */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setOnlyMine(false)}
-              aria-pressed={!onlyMine}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                !onlyMine
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-b-foreground/20 bg-transparent text-muted-foreground hover:border-foreground/40 hover:text-foreground"
-              }`}
-            >
-              <Users className="h-3 w-3" />
-              Tous les utilisateurs
-            </button>
-            <button
-              onClick={() => setOnlyMine(true)}
-              aria-pressed={onlyMine}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                onlyMine
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-b-foreground/20 bg-transparent text-muted-foreground hover:border-foreground/40 hover:text-foreground"
-              }`}
-            >
-              <User className="h-3 w-3" />
-              Mes consommations
-            </button>
-          </div>
-
-          {/* Presets rapides */}
-          <div className="flex flex-wrap gap-2">
-            {presets.map((p) => (
-              <button
-                key={p.key}
-                onClick={() => applyPreset(p.key)}
-                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                  activePreset === p.key
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-b-foreground/20 bg-transparent text-muted-foreground hover:border-foreground/40 hover:text-foreground"
-                }`}
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            {/* Portée */}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                aria-pressed={!onlyMine}
+                className={toggleClass(!onlyMine)}
+                onClick={() => setOnlyMine(false)}
               >
-                {p.label}
-              </button>
-            ))}
+                <Users />
+                Tous les utilisateurs
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                aria-pressed={onlyMine}
+                className={toggleClass(onlyMine)}
+                onClick={() => setOnlyMine(true)}
+              >
+                <User />
+                Mes consommations
+              </Button>
+            </div>
+
+            {/* Périodes rapides */}
+            <div className="flex flex-wrap gap-2">
+              {presets.map((p) => (
+                <Button
+                  key={p.key}
+                  type="button"
+                  size="sm"
+                  aria-pressed={activePreset === p.key}
+                  className={toggleClass(activePreset === p.key)}
+                  onClick={() => applyPreset(p.key)}
+                >
+                  {p.label}
+                </Button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-end gap-6">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="date-debut" className="text-xs">
-                Date de début
-              </Label>
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="date-debut">Date de début</Label>
               <Input
                 id="date-debut"
                 type="date"
@@ -356,20 +409,18 @@ export const ConsommationSection = () => {
                 onChange={(e) =>
                   handleManualChange(setDateDebut)(e.target.value)
                 }
-                className="w-44 border border-b-foreground/20"
+                className={`h-9 w-44 ${INPUT}`}
               />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="date-fin" className="text-xs">
-                Date de fin
-              </Label>
+            <div className="grid gap-2">
+              <Label htmlFor="date-fin">Date de fin</Label>
               <Input
                 id="date-fin"
                 type="date"
                 value={dateFin}
                 min={dateDebut || undefined}
                 onChange={(e) => handleManualChange(setDateFin)(e.target.value)}
-                className="w-44 border-b-foreground/20"
+                className={`h-9 w-44 ${INPUT}`}
               />
             </div>
             {hasFilter && !dateError && (
@@ -381,162 +432,114 @@ export const ConsommationSection = () => {
           </div>
 
           {dateError && (
-            <p className="text-xs font-medium text-destructive">
+            <p role="alert" className="text-xs font-medium text-destructive">
               La date de début doit être antérieure ou égale à la date de fin.
             </p>
           )}
         </CardContent>
       </Card>
 
-      {/* ── Cards résumé ── */}
+      {/* ── Cartes résumé ── */}
       {isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <Card key={i} className="animate-pulse border-border/60">
-              <CardContent className="h-28 pt-6" />
-            </Card>
+            <Skeleton key={i} className="h-32 rounded-xl" />
           ))}
         </div>
       ) : isError ? (
-        <Card className="border-destructive/50 bg-destructive/5">
-          <CardContent className="pt-6 text-sm text-destructive">
-            {error instanceof Error
-              ? error.message
-              : "Erreur lors du chargement"}
-          </CardContent>
-        </Card>
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          {error instanceof Error
+            ? error.message
+            : "Erreur lors du chargement"}
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Card className="relative overflow-hidden border border-b-foreground/20 shadow-sm rounded-xl">
-            <CardHeader>
-              <CardTitle className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                {onlyMine ? "Mes tokens" : "Total tokens"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p
-                className="text-3xl font-bold tabular-nums"
-                title={formatNumber(totalTokens)}
-              >
-                {formatCompact(totalTokens)}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {data.length} appel{data.length !== 1 ? "s" : ""}
-              </p>
-            </CardContent>
-          </Card>
+          <StatCard
+            title={onlyMine ? "Mes tokens" : "Total tokens"}
+            icon={<Coins />}
+            value={formatCompact(totalTokens)}
+            full={formatNumber(totalTokens)}
+          >
+            <p className="text-xs text-muted-foreground">
+              {data.length} appel{data.length !== 1 ? "s" : ""}
+            </p>
+          </StatCard>
 
-          <Card className="relative overflow-hidden border border-b-foreground/20 shadow-sm rounded-xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                <ArrowDownRight className="h-3.5 w-3.5" />
-                Tokens entrants
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p
-                className="text-3xl font-bold text-blue-600 tabular-nums dark:text-blue-400"
-                title={formatNumber(totalInput)}
-              >
-                {formatCompact(totalInput)}
-              </p>
-              <div className="mt-1.5 flex items-center gap-2">
-                <div className="h-1 flex-1 overflow-hidden rounded-full bg-blue-500/15">
-                  <div
-                    className="h-full rounded-full bg-blue-500"
-                    style={{ width: `${inputPct}%` }}
-                  />
-                </div>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {inputPct}%
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+          <StatCard
+            title="Tokens entrants"
+            icon={<ArrowDownRight />}
+            value={formatCompact(totalInput)}
+            full={formatNumber(totalInput)}
+            valueClass="text-chart-1"
+          >
+            <ShareBar pct={inputPct} barClass="bg-chart-1" />
+          </StatCard>
 
-          <Card className="relative overflow-hidden border border-b-foreground/20 shadow-sm rounded-xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                <ArrowUpRight className="h-3.5 w-3.5" />
-                Tokens sortants
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p
-                className="text-3xl font-bold text-violet-600 tabular-nums dark:text-violet-400"
-                title={formatNumber(totalOutput)}
-              >
-                {formatCompact(totalOutput)}
-              </p>
-              <div className="mt-1.5 flex items-center gap-2">
-                <div className="h-1 flex-1 overflow-hidden rounded-full bg-violet-500/15">
-                  <div
-                    className="h-full rounded-full bg-violet-500"
-                    style={{ width: `${outputPct}%` }}
-                  />
-                </div>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {outputPct}%
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+          <StatCard
+            title="Tokens sortants"
+            icon={<ArrowUpRight />}
+            value={formatCompact(totalOutput)}
+            full={formatNumber(totalOutput)}
+            valueClass="text-chart-2"
+          >
+            <ShareBar pct={outputPct} barClass="bg-chart-2" />
+          </StatCard>
         </div>
       )}
 
-      {/* ── AreaChart ── */}
+      {/* ── Graphique ── */}
       {!isLoading && !isError && chartData.length > 0 && (
-        <Card className="border border-b-foreground/20 rounded-xl shadow-sm">
-          <CardHeader>
+        <Card className="gap-4 py-5">
+          <CardHeader className="pb-0">
             <CardTitle className="text-sm font-medium">
               Consommation par date
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={210}>
+            <ResponsiveContainer width="100%" height={240}>
               <AreaChart
                 data={chartData}
                 margin={{ top: 4, right: 16, left: 0, bottom: 4 }}
               >
                 <defs>
-                  <linearGradient id="fillInput" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="5%"
-                      stopColor={seriesColor.input}
-                      stopOpacity={0.35}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor={seriesColor.input}
-                      stopOpacity={0.03}
-                    />
-                  </linearGradient>
-                  <linearGradient id="fillOutput" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="5%"
-                      stopColor={seriesColor.output}
-                      stopOpacity={0.35}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor={seriesColor.output}
-                      stopOpacity={0.03}
-                    />
-                  </linearGradient>
+                  {(["input", "output"] as const).map((k) => (
+                    <linearGradient
+                      key={k}
+                      id={`fill-${k}`}
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop
+                        offset="5%"
+                        style={{ stopColor: seriesColor[k] }}
+                        stopOpacity={0.3}
+                      />
+                      <stop
+                        offset="95%"
+                        style={{ stopColor: seriesColor[k] }}
+                        stopOpacity={0.02}
+                      />
+                    </linearGradient>
+                  ))}
                 </defs>
                 <CartesianGrid
                   strokeDasharray="3 3"
-                  className="stroke-muted"
+                  stroke="var(--border)"
                   vertical={false}
                 />
                 <XAxis
                   dataKey="date"
-                  tick={{ fontSize: 12 }}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 12 }}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(v: number) => formatCompact(v)}
@@ -551,7 +554,7 @@ export const ConsommationSection = () => {
                   dataKey="input"
                   stroke={seriesColor.input}
                   strokeWidth={2}
-                  fill="url(#fillInput)"
+                  fill="url(#fill-input)"
                   activeDot={{ r: 4 }}
                 />
                 <Area
@@ -559,7 +562,7 @@ export const ConsommationSection = () => {
                   dataKey="output"
                   stroke={seriesColor.output}
                   strokeWidth={2}
-                  fill="url(#fillOutput)"
+                  fill="url(#fill-output)"
                   activeDot={{ r: 4 }}
                 />
               </AreaChart>
@@ -569,19 +572,25 @@ export const ConsommationSection = () => {
       )}
 
       {!isLoading && !isError && chartData.length === 0 && (
-        <Card className="border-dashed border-border/60">
-          <CardContent className="py-16 pt-6 text-center">
-            <CalendarRange className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" />
+        <Card className="border-dashed">
+          <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
+            <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <CalendarRange className="size-5" />
+            </div>
+            <p className="text-sm font-medium">Aucune consommation</p>
             <p className="text-sm text-muted-foreground">
-              Aucune consommation sur cette période.
+              Aucun appel enregistré sur cette période.
             </p>
             {hasFilter && (
-              <button
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={`mt-2 ${BTN_OUTLINE}`}
                 onClick={() => applyPreset("all")}
-                className="mt-3 text-xs font-medium text-foreground underline underline-offset-2"
               >
                 Réinitialiser les filtres
-              </button>
+              </Button>
             )}
           </CardContent>
         </Card>

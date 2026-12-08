@@ -10,15 +10,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-} from "@/components/ui/alert-dialog"
-import { Users as UsersIcon, UserPlus, Loader2 } from "lucide-react"
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Users as UsersIcon, UserPlus, UserPen, Loader2 } from "lucide-react"
 import { useUserStore } from "./store/user-store"
 import {
   EMPTY_FORM,
@@ -27,8 +26,16 @@ import {
 } from "./types/user-types"
 
 // ─── Formulaire d'ajout / édition ────────────────────────────────────────────
-// Un seul et même formulaire pour les deux cas : en édition, le mot de passe
-// est optionnel (vide = inchangé) et le numéro/username sont pré-remplis.
+// Un seul formulaire pour les deux cas : en édition, le mot de passe est
+// optionnel (vide = inchangé). Un Dialog convient mieux qu'un AlertDialog
+// pour un formulaire (l'AlertDialog est réservé aux confirmations).
+
+const INPUT =
+  "h-10 border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+const BTN_PRIMARY =
+  "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+const BTN_OUTLINE =
+  "border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground"
 
 function UserFormDialog({
   open,
@@ -59,51 +66,59 @@ function UserFormDialog({
   const role = watch("role")
 
   return (
-    <AlertDialog
+    <Dialog
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next)
         if (!next) reset(EMPTY_FORM)
       }}
     >
-      <AlertDialogContent className="bg-white">
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {mode === "add"
-              ? "Ajouter un utilisateur"
-              : "Modifier l'utilisateur"}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {mode === "add"
-              ? "Créez un compte et attribuez-lui directement un rôle."
-              : "Laissez le mot de passe vide pour ne pas le modifier."}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
+      <DialogContent className="gap-0 bg-card p-0 sm:max-w-lg">
+        <DialogHeader className="gap-1.5 border-b px-6 py-5 text-left">
+          <div className="flex items-center gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              {mode === "add" ? (
+                <UserPlus className="size-4" />
+              ) : (
+                <UserPen className="size-4" />
+              )}
+            </span>
+            <div className="space-y-0.5">
+              <DialogTitle className="text-base leading-none font-semibold">
+                {mode === "add"
+                  ? "Ajouter un utilisateur"
+                  : "Modifier l'utilisateur"}
+              </DialogTitle>
+              <DialogDescription className="text-sm">
+                {mode === "add"
+                  ? "Créez un compte et attribuez-lui un rôle."
+                  : `Modifiez les informations de ${initialValues.username || "ce compte"}.`}
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
 
         <form
           id="user-form"
           onSubmit={handleSubmit(onSubmit)}
-          className="grid grid-cols-1 gap-4 py-1 sm:grid-cols-2"
+          className="grid grid-cols-1 gap-x-4 gap-y-5 px-6 py-6 sm:grid-cols-2"
         >
-          <div className="sm:col-span-2">
-            <Label htmlFor="username" className="text-xs text-slate-500">
-              Nom d'utilisateur
-            </Label>
+          <div className="grid gap-2 sm:col-span-2">
+            <Label htmlFor="username">Nom d'utilisateur</Label>
             <Input
               id="username"
               {...register("username")}
               placeholder="Ex. Jean Rakoto"
-              className="mt-1 border-slate-400 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+              className={INPUT}
             />
           </div>
 
-          <div>
-            <Label htmlFor="numero" className="text-xs text-slate-500">
-              Matricule (numéro)
-            </Label>
+          <div className="grid content-start gap-2">
+            <Label htmlFor="numero">Matricule</Label>
             <Input
               id="numero"
               type="number"
+              aria-invalid={!!errors.numero}
               {...register("numero", {
                 required: "Le matricule est requis",
                 validate: (v) =>
@@ -111,27 +126,22 @@ function UserFormDialog({
                   "Doit être compris entre 100000 et 999999",
               })}
               placeholder="Ex. 100042"
-              className="mt-1 border-slate-400 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+              className={`${INPUT} tabular-nums`}
             />
             {errors.numero && (
-              <p className="mt-1 text-xs text-red-500">
+              <p className="text-xs text-destructive">
                 {errors.numero.message}
               </p>
             )}
           </div>
 
-          <div>
-            <Label htmlFor="role" className="text-xs text-slate-500">
-              Rôle
-            </Label>
+          <div className="grid content-start gap-2">
+            <Label htmlFor="role">Rôle</Label>
             <Select
               value={role}
               onValueChange={(value) => setValue("role", value as UserRole)}
             >
-              <SelectTrigger
-                id="role"
-                className="mt-1 border-slate-400 focus:ring-cyan-700/30"
-              >
+              <SelectTrigger id="role" className={`${INPUT} w-full`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -142,21 +152,21 @@ function UserFormDialog({
             </Select>
           </div>
 
-          {/* Champ mot de passe ajouté */}
-          <div className="sm:col-span-2">
-            <Label htmlFor="password" className="text-xs text-slate-500">
-              Mot de passe{" "}
-              {mode === "add" && <span className="text-red-500">*</span>}
+          <div className="grid gap-2 sm:col-span-2">
+            <Label htmlFor="password">
+              Mot de passe
+              {mode === "add" && <span className="text-destructive">*</span>}
             </Label>
             <Input
               id="password"
               type="password"
+              autoComplete="new-password"
+              aria-invalid={!!errors.password}
               {...register("password", {
                 required: mode === "add" ? "Le mot de passe est requis" : false,
                 minLength: {
                   value: 4,
-                  message:
-                    "Le mot de passe doit contenir au moins 4 caractères",
+                  message: "Le mot de passe doit contenir au moins 4 caractères",
                 },
               })}
               placeholder={
@@ -164,45 +174,53 @@ function UserFormDialog({
                   ? "Entrez un mot de passe"
                   : "Laissez vide pour ne pas modifier"
               }
-              className="mt-1 border-slate-400 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+              className={INPUT}
             />
-            {errors.password && (
-              <p className="mt-1 text-xs text-red-500">
+            {errors.password ? (
+              <p className="text-xs text-destructive">
                 {errors.password.message}
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {mode === "add"
+                  ? "4 caractères minimum."
+                  : "Renseignez-le uniquement pour le changer."}
               </p>
             )}
           </div>
 
           {errorMessage && (
-            <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-600 sm:col-span-2">
+            <p
+              role="alert"
+              className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive sm:col-span-2"
+            >
               {errorMessage}
             </p>
           )}
         </form>
 
-        <AlertDialogFooter>
-          <div className="flex w-full items-center px-[25%] justify-between gap-4">
-            <AlertDialogCancel
-              disabled={isPending}
-              className="flex h-8 items-center justify-center rounded-md border border-slate-400 bg-slate-200 px-4 text-sm font-medium hover:bg-slate-300 disabled:opacity-60"
-            >
-              Annuler
-            </AlertDialogCancel>
-            <button
-              type="submit"
-              form="user-form"
-              disabled={isPending}
-              className="inline-flex h-8 items-center justify-center rounded-md bg-cyan-700 px-4 text-sm font-medium text-white transition-colors hover:bg-cyan-800 disabled:opacity-60"
-            >
-              {isPending && (
-                <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-              )}
-              {mode === "add" ? "Créer" : "Enregistrer"}
-            </button>
-          </div>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        <DialogFooter className="border-t bg-muted/40 px-6 py-4 sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            className={BTN_OUTLINE}
+            disabled={isPending}
+            onClick={() => onOpenChange(false)}
+          >
+            Annuler
+          </Button>
+          <Button
+            type="submit"
+            form="user-form"
+            className={BTN_PRIMARY}
+            disabled={isPending}
+          >
+            {isPending && <Loader2 className="animate-spin" />}
+            {mode === "add" ? "Créer" : "Enregistrer"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -227,16 +245,16 @@ export function UserHeader({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-700 text-white shadow-sm">
-            <UsersIcon className="h-5 w-5" />
+          <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <UsersIcon className="size-5" />
           </span>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-xl font-semibold tracking-tight">
               Utilisateurs
             </h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               {totalCount} compte{totalCount > 1 ? "s" : ""} enregistré
               {totalCount > 1 ? "s" : ""}
             </p>
@@ -244,10 +262,10 @@ export function UserHeader({
         </div>
         <Button
           type="button"
+          className={BTN_PRIMARY}
           onClick={openAddDialog}
-          className="border border-b-4 border-slate-400 bg-slate-100 text-slate-900 hover:bg-slate-200"
         >
-          <UserPlus className="mr-1.5 h-4 w-4" />
+          <UserPlus />
           Ajouter un utilisateur
         </Button>
       </div>

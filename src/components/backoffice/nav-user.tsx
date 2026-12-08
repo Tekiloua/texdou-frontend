@@ -29,6 +29,12 @@ import {
 } from "@phosphor-icons/react"
 import { Loader2 } from "lucide-react"
 
+// Classes partagées (tokens shadcn) — identiques à la page "Statut de texte".
+const BTN_OUTLINE =
+  "border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground"
+const BTN_DESTRUCTIVE =
+  "bg-destructive text-white shadow-xs hover:bg-destructive/90"
+
 export function NavUser({
   user,
 }: {
@@ -58,10 +64,10 @@ export function NavUser({
     <div>
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetTrigger asChild>
-          <div className="flex cursor-pointer items-center gap-2 rounded-lg transition-colors hover:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
-            <Avatar className="h-8 w-8 rounded-lg grayscale">
+          <div className="flex cursor-pointer items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
+            <Avatar className="size-8 rounded-lg">
               {/* <AvatarImage src={user.avatar} alt={user.name} /> */}
-              <AvatarFallback className="rounded-lg">
+              <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
                 {user.username.slice(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
@@ -70,15 +76,12 @@ export function NavUser({
             </span>
           </div>
         </SheetTrigger>
-        <SheetContent
-          side={isMobile ? "bottom" : "right"}
-          className="bg-white text-foreground"
-        >
+        <SheetContent side={isMobile ? "bottom" : "right"}>
           <SheetHeader>
             <SheetTitle className="flex items-center gap-3">
-              <Avatar className="h-9 w-9 rounded-lg grayscale">
+              <Avatar className="size-9 rounded-lg">
                 {/* <AvatarImage src={user.avatar} alt={user.name} /> */}
-                <AvatarFallback className="rounded-lg">
+                <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
                   {user.username.slice(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
@@ -124,9 +127,9 @@ export function NavUser({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <div className="w-full flex items-center justify-between gap-6 px-[22%]">
+            <>
               <AlertDialogCancel
-                className="h-7 w-32 border bg-slate-300 rounded-2xl hover:bg-slate-400"
+                className={BTN_OUTLINE}
                 disabled={logoutMutation.isPending}
               >
                 Annuler
@@ -137,15 +140,14 @@ export function NavUser({
                   e.preventDefault()
                   logoutMutation.mutate()
                 }}
-                className="h-8 w-32"
-                variant={"secondary"}
+                className={BTN_DESTRUCTIVE}
               >
                 {logoutMutation.isPending && (
                   <Loader2 className="size-4 animate-spin" />
                 )}
                 Se déconnecter
               </AlertDialogAction>
-            </div>
+            </>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

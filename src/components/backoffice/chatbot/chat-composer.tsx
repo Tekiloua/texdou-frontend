@@ -10,10 +10,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
+// Classes partagées (tokens shadcn) — identiques à la page "Statut de texte".
+const BTN_PRIMARY =
+  "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+
 // Purement décoratif pour le moment : aucun endpoint backend ne consomme
 // encore ce choix (le modèle utilisé est fixé côté serveur).
-const MODELS = ["Modele 1", "Modele 2", "Modele 3","Modele 4"]
-const EFFORTS = ["Faible", "Moyen", "Élevé"]
+// const MODELS = ["Modele 1", "Modele 2", "Modele 3","Modele 4"]
+// const EFFORTS = ["Faible", "Moyen", "Élevé"]
 
 interface ChatComposerProps {
   value: string
@@ -36,15 +40,11 @@ export function ChatComposer({
   onSend,
   disabled,
   hasMessages,
-  selectedModel,
-  onSelectModel,
-  selectedEffort,
-  onSelectEffort,
   inputRef,
 }: ChatComposerProps) {
   return (
     <div
-      className={`w-full ${!hasMessages ? "max-w-[47.5rem]" : "max-w-[50rem]"} mx-auto rounded-3xl border border-slate-400 bg-white p-2.5 sm:p-3`}
+      className={`w-full ${!hasMessages ? "max-w-[47.5rem]" : "max-w-[50rem]"} mx-auto rounded-3xl border border-foreground/30 bg-background p-2.5 shadow-xs focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25 sm:p-3`}
     >
       <textarea
         ref={inputRef}
@@ -56,78 +56,16 @@ export function ChatComposer({
         }
         disabled={disabled}
         rows={1}
-        className="max-h-40 w-full resize-none bg-transparent px-1.5 pt-1 text-sm leading-relaxed placeholder:text-slate-400 focus:outline-none disabled:opacity-60 sm:text-base dark:text-white"
+        className="max-h-40 w-full resize-none bg-transparent px-1.5 pt-1 text-sm leading-relaxed placeholder:text-muted-foreground focus:outline-none disabled:opacity-60 sm:text-base"
       />
 
-      <div className="mt-2 flex items-center justify-between gap-1">
-        <button
-          type="button"
-          aria-label="Ajouter un fichier"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-black/5 hover:text-slate-700 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-        >
-          <Plus size={18} />
-        </button>
-
-        <div className="flex min-w-0 items-center gap-0.5 sm:gap-1">
-          {/* Sélecteur de modèle — décoratif, ne fait rien côté backend */}
-          <DropdownMenu>
-            <DropdownMenuTrigger className="flex min-w-0 items-center gap-1 rounded-lg px-1.5 py-1.5 text-xs text-slate-500 transition-colors outline-none hover:bg-black/5 focus:outline-none sm:gap-1.5 sm:px-2 dark:text-slate-300 dark:hover:bg-white/10">
-              <span className="truncate font-semibold text-slate-800 dark:text-white">
-                {selectedModel}
-              </span>
-              <span className="hidden text-slate-400 sm:inline">
-                {selectedEffort}
-              </span>
-              <ChevronDown size={13} className="shrink-0 text-slate-400" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuLabel className="text-[10px] tracking-wide text-slate-400 uppercase">
-                Modèle
-              </DropdownMenuLabel>
-              {MODELS.map((m) => (
-                <DropdownMenuItem
-                  key={m}
-                  onClick={() => onSelectModel(m)}
-                  className="justify-between text-sm"
-                >
-                  {m}
-                  {selectedModel === m && (
-                    <Check size={13} className="text-cyan-700" />
-                  )}
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-[10px] tracking-wide text-slate-400 uppercase">
-                Effort
-              </DropdownMenuLabel>
-              {EFFORTS.map((ef) => (
-                <DropdownMenuItem
-                  key={ef}
-                  onClick={() => onSelectEffort(ef)}
-                  className="justify-between text-sm"
-                >
-                  {ef}
-                  {selectedEffort === ef && (
-                    <Check size={13} className="text-cyan-700" />
-                  )}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <button
-            type="button"
-            aria-label="Dicter un message"
-            className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-black/5 hover:text-slate-700 sm:flex dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-          >
-            <Mic size={16} />
-          </button>
-
+      <div className="mt-2 flex items-center justify-end gap-1">
+       <div className="flex min-w-0 items-center gap-0.5 sm:gap-1">
           <Button
             onClick={onSend}
             disabled={value.trim() === "" || disabled}
             aria-label="Envoyer"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-600 p-0 text-white hover:bg-cyan-700 disabled:opacity-40"
+            className={`flex size-8 shrink-0 items-center justify-center rounded-full p-0 disabled:opacity-40 ${BTN_PRIMARY}`}
           >
             <ArrowUp size={16} />
           </Button>

@@ -20,7 +20,13 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog"
 
-import { SectionCard, FieldLabel } from "./helper/ui-helpers"
+import {
+  SectionCard,
+  FieldLabel,
+  INPUT,
+  BTN_PRIMARY,
+  BTN_OUTLINE,
+} from "./helper/ui-helpers"
 import type { LienUtileCandidate, TexteFormValues } from "./types/types"
 import { useAddTexteStore } from "./store/useAddTexteStore"
 import { ReferenceTextesDialog } from "./reference-textes-dialog"
@@ -210,7 +216,7 @@ export function InformationsComplementairesSection({
         />
       )}
       {combined.adminMetadataStatus === "error" && (
-        <p className="mb-3 text-xs text-red-600">
+        <p className="mb-3 text-xs text-destructive">
           Échec de la génération des suggestions
           {combined.error ? ` (${combined.error})` : ""}.
         </p>
@@ -225,7 +231,7 @@ export function InformationsComplementairesSection({
             id="dateMiseEnVigueur"
             type="date"
             {...register("dateMiseEnVigueur")}
-            className="border-slate-300 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+            className={`h-10 ${INPUT}`}
           />
         </div>
 
@@ -235,7 +241,7 @@ export function InformationsComplementairesSection({
             id="numero"
             {...register("numero")}
             placeholder="Ex. 2024-DC-042"
-            className="border-slate-300 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+            className={`h-10 ${INPUT}`}
           />
         </div>
 
@@ -244,10 +250,10 @@ export function InformationsComplementairesSection({
           {fields.map((field, i) => (
             <div
               key={field.id}
-              className="space-y-2 rounded-md border border-slate-200 p-3"
+              className="space-y-2 rounded-lg border bg-muted/30 p-3"
             >
               <div className="flex items-center gap-2">
-                <span className="mr-auto text-xs font-medium">
+                <span className="mr-auto text-sm font-medium">
                   Signataire {i + 1}
                 </span>
                 <Button
@@ -255,7 +261,7 @@ export function InformationsComplementairesSection({
                   variant="outline"
                   size="sm"
                   disabled={i === 0}
-                  onClick={() => move(i, i - 1)}
+                  onClick={() => move(i, i - 1)} className={BTN_OUTLINE}
                   aria-label="Monter"
                 >
                   ↑
@@ -265,7 +271,7 @@ export function InformationsComplementairesSection({
                   variant="outline"
                   size="sm"
                   disabled={i === fields.length - 1}
-                  onClick={() => move(i, i + 1)}
+                  onClick={() => move(i, i + 1)} className={BTN_OUTLINE}
                   aria-label="Descendre"
                 >
                   ↓
@@ -281,20 +287,22 @@ export function InformationsComplementairesSection({
                   <X className="size-4" />
                 </Button>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-2">
                   <Label htmlFor={`signataire-nom-${i}`}>Nom</Label>
                   <Input
                     id={`signataire-nom-${i}`}
+                    className={`h-10 ${INPUT}`}
                     {...register(`signataires.${i}.nom`)}
                   />
                 </div>
-                <div>
+                <div className="flex flex-col gap-2">
                   <Label htmlFor={`signataire-titre-${i}`}>
                     Titre / fonction
                   </Label>
                   <Input
                     id={`signataire-titre-${i}`}
+                    className={`h-10 ${INPUT}`}
                     {...register(`signataires.${i}.titre`)}
                   />
                 </div>
@@ -304,6 +312,8 @@ export function InformationsComplementairesSection({
           <Button
             type="button"
             variant="outline"
+                        className={`h-8 gap-1.5 text-xs ${BTN_OUTLINE}`}
+
             size="sm"
             onClick={() => append({ nom: "", titre: "" })}
           >
@@ -313,7 +323,7 @@ export function InformationsComplementairesSection({
       </div>
 
       {/* ── Références vers d'autres textes ─────────────────────────────── */}
-      <div className="mt-5 border-t border-slate-100 pt-4">
+      <div className="mt-5 border-t pt-4">
         <div className="mb-2 flex items-center justify-between">
           <FieldLabel>Textes de référence</FieldLabel>
           <Button
@@ -321,7 +331,7 @@ export function InformationsComplementairesSection({
             variant="outline"
             size="sm"
             onClick={() => setDialogOpen(true)}
-            className="h-7 gap-1.5 border border-b-4 border-slate-400 text-xs font-medium text-slate-600 hover:border-cyan-700 hover:text-cyan-700"
+            className={`h-8 gap-1.5 text-xs ${BTN_OUTLINE}`}
           >
             <Link2 className="h-3.5 w-3.5" />
             Associer une référence
@@ -329,7 +339,7 @@ export function InformationsComplementairesSection({
         </div>
 
         {referenceList.length === 0 ? (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-muted-foreground">
             Aucune référence associée pour l'instant.
           </p>
         ) : (
@@ -337,7 +347,7 @@ export function InformationsComplementairesSection({
             {referenceList.map((ref) => (
               <li
                 key={ref.id}
-                className="flex items-center gap-1.5 rounded-full border border-slate-400 bg-slate-50 py-2 pr-1 pl-2.5 text-xs font-medium text-slate-700"
+                className="flex items-center gap-1.5 rounded-full border border-foreground/30 bg-muted py-1.5 pr-1 pl-3 text-xs font-medium text-foreground"
               >
                 <span className="max-w-52 truncate">
                   {decodeTitle(ref.titre)}
@@ -345,7 +355,7 @@ export function InformationsComplementairesSection({
                 <button
                   type="button"
                   onClick={() => removeReference(ref.id)}
-                  className="flex h-4 w-4 items-center justify-center rounded-full bg-red-400 text-slate-50 transition-colors hover:bg-red-200 hover:text-red-700"
+                  className="flex size-4 items-center justify-center rounded-full bg-destructive text-white transition-colors hover:bg-destructive/80"
                   aria-label={`Retirer ${ref.titre}`}
                 >
                   <X className="h-3 w-3" />
@@ -354,13 +364,13 @@ export function InformationsComplementairesSection({
             ))}
           </ul>
         )}
-        <p className="mt-1.5 text-[11px] text-slate-400">
+        <p className="mt-1.5 text-xs text-muted-foreground">
           Les références seront enregistrées lors de la publication du texte.
         </p>
       </div>
 
       {/* ── Liens utiles ─────────────────────────────────────────────────── */}
-      <div className="mt-5 border-t border-slate-100 pt-4">
+      <div className="mt-5 border-t pt-4">
         <div className="mb-2 flex items-center justify-between">
           <FieldLabel>Liens utiles</FieldLabel>
           <Button
@@ -368,7 +378,7 @@ export function InformationsComplementairesSection({
             variant="outline"
             size="sm"
             onClick={() => setLienDialogOpen(true)}
-            className="h-7 gap-1.5 border border-b-4 border-slate-400 text-xs font-medium text-slate-600 hover:border-cyan-700 hover:text-cyan-700"
+            className={`h-8 gap-1.5 text-xs ${BTN_OUTLINE}`}
           >
             <Plus className="h-3.5 w-3.5" />
             Ajouter lien utile
@@ -376,7 +386,7 @@ export function InformationsComplementairesSection({
         </div>
 
         {liensUtilesList.length === 0 ? (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-muted-foreground">
             Aucun lien utile associé pour l'instant.
           </p>
         ) : (
@@ -384,7 +394,7 @@ export function InformationsComplementairesSection({
             {liensUtilesList.map((lien) => (
               <li
                 key={lien.id}
-                className="flex items-center gap-1.5 rounded-full border border-slate-400 bg-slate-50 py-2 pr-1 pl-2.5 text-xs font-medium text-slate-700"
+                className="flex items-center gap-1.5 rounded-full border border-foreground/30 bg-muted py-1.5 pr-1 pl-3 text-xs font-medium text-foreground"
               >
                 <a
                   href={lien.url}
@@ -398,7 +408,7 @@ export function InformationsComplementairesSection({
                 <button
                   type="button"
                   onClick={() => removeLienUtile(lien.id)}
-                  className="flex h-4 w-4 items-center justify-center rounded-full bg-red-400 text-slate-50 transition-colors hover:bg-red-200 hover:text-red-700"
+                  className="flex size-4 items-center justify-center rounded-full bg-destructive text-white transition-colors hover:bg-destructive/80"
                   aria-label={`Retirer ${lien.titre}`}
                 >
                   <X className="h-3 w-3" />
@@ -407,7 +417,7 @@ export function InformationsComplementairesSection({
             ))}
           </ul>
         )}
-        <p className="mt-1.5 text-[11px] text-slate-400">
+        <p className="mt-1.5 text-xs text-muted-foreground">
           Les liens utiles seront enregistrés lors de la publication du texte.
         </p>
       </div>
@@ -444,7 +454,7 @@ export function InformationsComplementairesSection({
                 value={lienForm.titre}
                 onChange={(e) => updateLienForm("titre", e.target.value)}
                 placeholder="Ex. Portail des douanes"
-                className="mt-1 border-slate-300 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+                className={`mt-1 h-10 ${INPUT}`}
               />
             </div>
             <div>
@@ -455,7 +465,7 @@ export function InformationsComplementairesSection({
                 value={lienForm.url}
                 onChange={(e) => updateLienForm("url", e.target.value)}
                 placeholder="https://..."
-                className="mt-1 border-slate-300 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+                className={`mt-1 h-10 ${INPUT}`}
               />
             </div>
             <div>
@@ -465,18 +475,18 @@ export function InformationsComplementairesSection({
                 value={lienForm.entite}
                 onChange={(e) => updateLienForm("entite", e.target.value)}
                 placeholder="Ex. Direction Générale des Douanes"
-                className="mt-1 border-slate-300 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+                className={`mt-1 h-10 ${INPUT}`}
               />
             </div>
-            {lienError && <p className="text-xs text-red-500">{lienError}</p>}
+            {lienError && <p className="text-xs text-destructive">{lienError}</p>}
           </div>
 
-          <AlertDialogFooter className="gap-10">
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+          <AlertDialogFooter>
+            <AlertDialogCancel className={BTN_OUTLINE}>Annuler</AlertDialogCancel>
             <Button
               type="button"
               onClick={handleAddLienUtile}
-              className="h-8 w-[30%] rounded-xl border-b-4 border-slate-900 bg-slate-200 text-black hover:bg-slate-300 hover:text-black active:border-none"
+              className={BTN_PRIMARY}
             >
               Ajouter
             </Button>

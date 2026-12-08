@@ -1,0 +1,74 @@
+/* @name Sakura */
+/* Thème « Sakura » — Rose cerisier et prune profonde.
+   Mêmes variables que :root / .dark de index.css, seules les couleurs changent. */
+
+:root {
+  --background: oklch(0.975 0.015 355);
+  --foreground: oklch(0.1448 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.1448 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.1448 0 0);
+  --primary: oklch(0.52 0.15 355);
+  --primary-foreground: oklch(0.97 0.006 355);
+  --secondary: oklch(0.94 0.018 355);
+  --secondary-foreground: oklch(0.25 0.06 355);
+  --muted: oklch(0.955 0.009 355);
+  --muted-foreground: oklch(0.5 0.015 355);
+  --accent: oklch(0.93 0.024 350);
+  --accent-foreground: oklch(0.25 0.08 350);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.86 0.01 355);
+  --input: oklch(0.7 0.012 355);
+  --ring: oklch(0.5 0.135 355);
+  --chart-1: oklch(0.5 0.16 355);
+  --chart-2: oklch(0.72 0.14 320);
+  --chart-3: oklch(0.62 0.2 25);
+  --chart-4: oklch(0.5 0.13 280);
+  --chart-5: oklch(0.68 0.13 160);
+  --sidebar: oklch(0.26 0.07 335);
+  --sidebar-foreground: oklch(0.97 0.009 335);
+  --sidebar-primary: oklch(0.52 0.15 355);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.52 0.15 355);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(0.8699 0 0);
+  --sidebar-ring: oklch(0.52 0.15 355);
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: oklch(0.18 0.015 340);
+  --foreground: oklch(0.9851 0 0);
+  --card: oklch(0.22 0.015 340);
+  --card-foreground: oklch(0.9851 0 0);
+  --popover: oklch(0.25 0.015 340);
+  --popover-foreground: oklch(0.9851 0 0);
+  --primary: oklch(0.78 0.12 350);
+  --primary-foreground: oklch(0.1448 0 0);
+  --secondary: oklch(0.27 0.018 340);
+  --secondary-foreground: oklch(0.9851 0 0);
+  --muted: oklch(0.27 0.018 340);
+  --muted-foreground: oklch(0.709 0.012 340);
+  --accent: oklch(0.3 0.022 350);
+  --accent-foreground: oklch(0.9851 0 0);
+  --destructive: oklch(0.65 0.19 22);
+  --destructive-foreground: oklch(0.9851 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 28%);
+  --ring: oklch(0.78 0.12 350);
+  --chart-1: oklch(0.78 0.12 350);
+  --chart-2: oklch(0.6 0.15 320);
+  --chart-3: oklch(0.65 0.14 25);
+  --chart-4: oklch(0.68 0.12 280);
+  --chart-5: oklch(0.72 0.11 160);
+  --sidebar: oklch(0.145 0.035 335);
+  --sidebar-foreground: oklch(0.9851 0 0);
+  --sidebar-primary: oklch(0.78 0.12 350);
+  --sidebar-primary-foreground: oklch(0.1448 0 0);
+  --sidebar-accent: oklch(0.27 0.053 335);
+  --sidebar-accent-foreground: oklch(0.9851 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.78 0.12 350);
+}

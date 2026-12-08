@@ -18,6 +18,7 @@ import { Link2, Search } from "lucide-react"
 
 import type { ReferenceCandidate } from "./store/useAddTexteStore"
 import { decodeTitle } from "@/hooks/decode-html"
+import { INPUT, BTN_PRIMARY, BTN_OUTLINE } from "./helper/ui-helpers"
 
 interface ReferenceTextesDialogProps {
   open: boolean
@@ -101,7 +102,7 @@ export const ReferenceTextesDialog = ({
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="max-w-4xl bg-white">
+      <AlertDialogContent className="max-w-4xl">
         <AlertDialogHeader>
           <AlertDialogTitle>Sélectionner des références</AlertDialogTitle>
           <AlertDialogDescription>
@@ -111,42 +112,42 @@ export const ReferenceTextesDialog = ({
         </AlertDialogHeader>
 
         <div className="relative">
-          <Search className="absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Rechercher par titre ou numéro…"
-            className="border-slate-200 pl-8 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+            className={`h-9 pl-8 ${INPUT}`}
           />
         </div>
 
-        <div className="max-h-80 overflow-y-auto rounded-lg border border-slate-200">
+        <div className="max-h-80 overflow-y-auto rounded-lg border">
           {isLoading ? (
-            <p className="p-4 text-center text-xs text-slate-400">
+            <p className="p-4 text-center text-xs text-muted-foreground">
               Chargement des textes…
             </p>
           ) : filtered.length === 0 ? (
-            <p className="p-4 text-center text-xs text-slate-400">
+            <p className="p-4 text-center text-xs text-muted-foreground">
               Aucun texte trouvé.
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-border">
               {filtered.map((t) => {
                 const id = String(t.id)
                 const checked = draft.has(id)
                 return (
                   <li key={id}>
-                    <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-slate-50">
+                    <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-muted/50">
                       <Checkbox
                         checked={checked}
                         onCheckedChange={() => toggle(t)}
-                        className="mt-0.5 border border-slate-400"
+                        className="mt-0.5 border-foreground/40 shadow-xs"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-slate-800">
+                        <span className="block truncate text-sm font-medium text-foreground">
                           {decodeTitle(t.titre) || "Sans titre"}
                         </span>
-                        <span className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-slate-400">
+                        <span className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
                           {t.numero && <span>{t.numero}</span>}
                           {t.categorie && <span>· {t.categorie}</span>}
                           {t.statut && <span>· {t.statut}</span>}
@@ -161,15 +162,10 @@ export const ReferenceTextesDialog = ({
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogCancel
-            className="h-8 w-fit text-slate-900 p-4 px-8 border-b-4 border-slate-900 bg-slate-200 hover:bg-slate-300 active:border-none"
-          >
+          <AlertDialogCancel className={BTN_OUTLINE}>
             Annuler
           </AlertDialogCancel>
-          <Button
-            onClick={handleConfirm}
-            className="bg-cyan-700 text-white hover:bg-cyan-800"
-          >
+          <Button onClick={handleConfirm} className={BTN_PRIMARY}>
             <Link2 className="mr-1.5 h-3.5 w-3.5" />
             Confirmer ({draft.size})
           </Button>

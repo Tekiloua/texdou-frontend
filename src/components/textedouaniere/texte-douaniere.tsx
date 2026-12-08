@@ -26,11 +26,11 @@ import { useAuthStore } from "@/store/useAuthStore"
 
 // Category header accent colours (matching the teal/green from reference image)
 const catAccents = [
-  "#0E7490",
+  "var(--primary)",
   // , "#0F6E56", "#854F0B", "#7C3AED"
 ]
 const catHeaderBg = [
-  "bg-[#0E7490]",
+  "bg-primary",
   // "bg-[#0F6E56]",
   // "bg-[#854F0B]",
   // "bg-[#7C3AED]",
@@ -85,7 +85,7 @@ const Texte = ({
   return (
     <Link
       to={`/douane/texdou/${id}`}
-      className="group flex flex-col overflow-hidden rounded-[5px] border border-slate-400 bg-white no-underline shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+      className="group flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground no-underline shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
       style={{ minHeight: 200 }}
     >
       {/* ── Card header band (like the teal band in the reference) ── */}
@@ -94,12 +94,12 @@ const Texte = ({
       >
         <div className="flex items-center gap-2">
           {categorie && (
-            <span className="text-[13px] font-bold tracking-widest text-white/90 uppercase">
+            <span className="text-[13px] font-bold tracking-widest text-primary-foreground/90 uppercase">
               {categorie}
             </span>
           )}
         </div>
-        <div className="flex items-center gap-3 text-white/70">
+        <div className="flex items-center gap-3 text-primary-foreground/80">
           {date_mise_en_vigueur && (
             <span className="flex items-center gap-1 text-[13px] font-semibold">
               <Calendar className="size-3" />
@@ -111,10 +111,10 @@ const Texte = ({
 
       {/* ── Body ── */}
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <h2 className="line-clamp-2 text-center text-[14px] leading-snug font-bold text-slate-800">
+        <h2 className="line-clamp-2 text-center text-[14px] leading-snug font-bold text-card-foreground">
           {decodeTitle(titre)}
         </h2>
-        <p className="line-clamp-3 flex-1 text-[14px] leading-relaxed text-slate-500">
+        <p className="line-clamp-3 flex-1 text-[14px] leading-relaxed text-card-foreground">
           {resume?.trim()
             ? decodeTitle(resume.slice(0, 200)) + "…"
             : "Aucun résumé disponible pour ce document."}
@@ -122,9 +122,9 @@ const Texte = ({
       </div>
 
       {signataires.length > 0 && (
-        <div className="mx-4 mb-3 flex items-center gap-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
+        <div className="mx-4 mb-3 flex items-center gap-2 border-t pt-2 text-xs text-muted-foreground">
           <div className="min-w-0 flex-1">
-            <span className="text-slate-400">Signataire : </span>
+            <span className="text-muted-foreground">Signataire : </span>
             <span className="font-semibold">
               {signataires[0].nom || "Nom non renseigné"}
             </span>
@@ -134,7 +134,7 @@ const Texte = ({
           </div>
           {signataires.length > 1 && (
             <span
-              className="rounded bg-slate-100 px-2 py-1 font-semibold"
+              className="rounded bg-muted px-2 py-1 font-semibold"
               title={signataires
                 .slice(1)
                 .map((s) => [s.nom, s.titre].filter(Boolean).join(" — "))
@@ -146,7 +146,7 @@ const Texte = ({
         </div>
       )}
       {/* ── Footer ── */}
-      <div className="flex flex-row-reverse items-center justify-between border-t border-slate-100 px-4 py-2.5">
+      <div className="flex flex-row-reverse items-center justify-between border-t px-4 py-2.5">
         {/* Status badge */}
         <span
           className="inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-[11px] font-bold"
@@ -258,9 +258,9 @@ export const TexteDouaniere = () => {
     isLoadingThemes
   )
     return (
-      <div className="flex h-[90vh] w-full flex-col items-center justify-center gap-3 bg-slate-50">
-        <LoaderCircle className="size-6 animate-spin text-cyan-600" />
-        <p className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">
+      <div className="flex h-[90vh] w-full flex-col items-center justify-center gap-3 bg-background">
+        <LoaderCircle className="size-6 animate-spin text-primary" />
+        <p className="text-[11px] font-bold tracking-widest text-muted-foreground uppercase">
           Chargement
         </p>
       </div>
@@ -273,7 +273,7 @@ export const TexteDouaniere = () => {
     errorFetchThemes
   )
     return (
-      <div className="flex h-[90vh] items-center justify-center bg-slate-50 text-sm font-semibold text-slate-500">
+      <div className="flex h-[90vh] items-center justify-center bg-background text-sm font-semibold text-destructive">
         Une erreur est survenue.
       </div>
     )
@@ -286,35 +286,43 @@ export const TexteDouaniere = () => {
   )
 
   return (
-    <div className="min-h-screen bg-slate-100 px-4 py-8 md:px-8 lg:px-12">
+    <div className="min-h-screen bg-background px-4 py-8 md:px-8 lg:px-12">
       <div className="mx-auto max-w-7xl">
         {/* ── Page header ── */}
         <header className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-2xl font-extrabold text-slate-800 sm:text-3xl">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
               Textes Douanières
             </h1>
           </div>
           <div className="flex items-center gap-2 self-start sm:self-auto">
-            <span className="inline-flex items-center gap-2 rounded-full bg-cyan-50 px-3.5 py-1.5 text-[12px] font-bold text-cyan-700 ring-1 ring-cyan-200">
+            <span className="inline-flex items-center gap-2 rounded-full bg-muted px-3.5 py-1.5 text-[12px] font-medium text-foreground ring-1 ring-border">
               <FileText className="size-3.5" />
               {dataTextesFiltered.length} texte
               {dataTextesFiltered.length > 1 ? "s" : ""}
             </span>
-            {!user && (
+            {!user ? (
               <Link
                 to="/douane/manager"
-                className="inline-flex items-center gap-2 rounded-full bg-cyan-700 px-3.5 py-1.5 text-[12px] font-bold text-white no-underline shadow-sm transition-all hover:bg-cyan-800"
+                className="inline-flex items-center gap-2 rounded-md bg-primary px-3.5 py-1.5 text-[12px] font-medium text-primary-foreground no-underline shadow-xs transition-all hover:bg-primary/90"
               >
                 <LogIn className="size-3.5" />
                 Connexion
+              </Link>
+            ): (
+              <Link
+                to="/douane/backoffice"
+                className="inline-flex items-center gap-2 rounded-md bg-primary px-3.5 py-1.5 text-[12px] font-medium text-primary-foreground no-underline shadow-xs transition-all hover:bg-primary/90"
+              >
+                <LogIn className="size-3.5" />
+                Administration
               </Link>
             )}
           </div>
         </header>
 
         {/* ── Filter panel ── */}
-        <div className="mb-7 overflow-hidden rounded-[5px] shadow-sm">
+        <div className="mb-7 overflow-hidden rounded-xl">
           <Filtre
             dataCategories={dataCategories}
             dataStatuts={dataStatuts}
@@ -325,11 +333,11 @@ export const TexteDouaniere = () => {
 
         {/* ── Section header ── */}
         <div className="mb-4 flex items-center justify-between">
-          <p className="text-[13px] font-extrabold text-slate-700">
+          <p className="text-[13px] font-semibold text-foreground">
             Derniers documents
           </p>
           {nbPage > 1 && (
-            <p className="text-[11px] font-semibold text-slate-400">
+            <p className="text-[11px] font-semibold text-muted-foreground">
               Page {currentPage + 1} / {nbPage}
             </p>
           )}
@@ -388,7 +396,7 @@ export const TexteDouaniere = () => {
                     }}
                     disabled={!hasPrevWindow}
                     title="10 pages précédentes"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-base font-bold text-slate-500 shadow-sm transition-all hover:border-cyan-400 hover:text-cyan-600 disabled:pointer-events-none disabled:opacity-25"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-solid border-foreground/30 bg-background text-base font-bold text-foreground shadow-xs transition-all hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-25"
                   >
                     «
                   </button>
@@ -398,7 +406,7 @@ export const TexteDouaniere = () => {
                     onClick={() => goToPage(currentPage - 1)}
                     disabled={currentPage === 0}
                     title="Page précédente"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-base font-bold text-slate-500 shadow-sm transition-all hover:border-cyan-400 hover:text-cyan-600 disabled:pointer-events-none disabled:opacity-25"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-solid border-foreground/30 bg-background text-base font-bold text-foreground shadow-xs transition-all hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-25"
                   >
                     ‹
                   </button>
@@ -413,8 +421,8 @@ export const TexteDouaniere = () => {
                         onClick={() => goToPage(pageIndex)}
                         className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold transition-all ${
                           isActive
-                            ? "bg-cyan-700 text-white shadow-md shadow-cyan-200"
-                            : "border border-slate-200 bg-white text-slate-500 shadow-sm hover:border-cyan-300 hover:text-cyan-700"
+                            ? "bg-primary text-primary-foreground shadow-xs"
+                            : "border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground"
                         }`}
                       >
                         {pageIndex + 1}
@@ -427,7 +435,7 @@ export const TexteDouaniere = () => {
                     onClick={() => goToPage(currentPage + 1)}
                     disabled={currentPage === nbPage - 1}
                     title="Page suivante"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-base font-bold text-slate-500 shadow-sm transition-all hover:border-cyan-400 hover:text-cyan-600 disabled:pointer-events-none disabled:opacity-25"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-solid border-foreground/30 bg-background text-base font-bold text-foreground shadow-xs transition-all hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-25"
                   >
                     ›
                   </button>
@@ -442,20 +450,20 @@ export const TexteDouaniere = () => {
                     }}
                     disabled={!hasNextWindow}
                     title="10 pages suivantes"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-base font-bold text-slate-500 shadow-sm transition-all hover:border-cyan-400 hover:text-cyan-600 disabled:pointer-events-none disabled:opacity-25"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-solid border-foreground/30 bg-background text-base font-bold text-foreground shadow-xs transition-all hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-25"
                   >
                     »
                   </button>
                 </div>
 
                 {/* Info line */}
-                {/* <p className="text-[11px] font-semibold text-slate-400">
+                {/* <p className="text-[11px] font-semibold text-muted-foreground">
                 Page{" "}
-                <span className="font-extrabold text-slate-600">{currentPage + 1}</span>
+                <span className="font-extrabold text-muted-foreground">{currentPage + 1}</span>
                 {" "}sur{" "}
-                <span className="font-extrabold text-slate-600">{nbPage}</span>
+                <span className="font-extrabold text-muted-foreground">{nbPage}</span>
                 {nbPage > PAGES_PER_WINDOW && (
-                  <span className="ml-2 text-slate-300">
+                  <span className="ml-2 text-muted-foreground">
                     — groupe {pageWindow + 1} / {Math.ceil(nbPage / PAGES_PER_WINDOW)}
                   </span>
                 )}
@@ -470,11 +478,11 @@ export const TexteDouaniere = () => {
 
 // ── Empty state ────────────────────────────────────────────────────────────
 const NoDocumentFound = () => (
-  <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white shadow-sm">
-    <div className="flex size-12 items-center justify-center rounded-xl bg-cyan-50 ring-1 ring-cyan-200">
-      <FileText className="size-5 text-cyan-600" />
+  <div className="flex h-72 flex-col items-center justify-center gap-3 rounded-xl border bg-card shadow-sm">
+    <div className="flex size-12 items-center justify-center rounded-xl bg-muted">
+      <FileText className="size-5 text-muted-foreground" />
     </div>
-    <p className="text-[16px] font-semibold text-slate-400">
+    <p className="text-[16px] font-semibold text-muted-foreground">
       Aucun texte trouvé
     </p>
   </div>

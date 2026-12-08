@@ -33,7 +33,7 @@ function CheckNode({ item, selected, onToggle, depth }: CheckNodeProps) {
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-slate-400 hover:text-cyan-700"
+            className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-primary"
           >
             {open ? (
               <ChevronDown className="h-3.5 w-3.5" />
@@ -50,13 +50,13 @@ function CheckNode({ item, selected, onToggle, depth }: CheckNodeProps) {
           checked={checked}
           ref={checkboxRef}
           onChange={() => onToggle(item.id)}
-          className="h-4 w-4 shrink-0 rounded border-slate-300 text-cyan-700 accent-cyan-700 focus:ring-cyan-700/30"
+          className="h-4 w-4 shrink-0 rounded border-slate-300 text-primary"
         />
         <span
           className={[
             "text-sm leading-snug select-none",
-            depth === 0 ? "font-medium text-slate-800" : "text-slate-600",
-            checked ? "text-cyan-800" : "",
+            depth === 0 ? "font-medium text-foreground" : "text-foreground",
+            checked ? "text-primary" : "",
           ].join(" ")}
         >
           {item.label}

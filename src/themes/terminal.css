@@ -1,0 +1,77 @@
+/* @name Terminal */
+/* Thème « Terminal » — l'ambiance de la console flottante : fond ardoise très
+   clair, cartes blanches, texte slate et accent cyan. Version sombre : nuit
+   ardoise avec cyan lumineux.
+   Mêmes variables que :root / .dark de index.css, seules les couleurs changent. */
+
+:root {
+  --background: oklch(0.984 0.003 247.858);
+  --foreground: oklch(0.279 0.041 260.031);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.279 0.041 260.031);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.279 0.041 260.031);
+  --primary: oklch(0.52 0.105 223.128);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.968 0.007 247.896);
+  --secondary-foreground: oklch(0.279 0.041 260.031);
+  --muted: oklch(0.968 0.007 247.896);
+  --muted-foreground: oklch(0.554 0.046 257.417);
+  --accent: oklch(0.956 0.045 203.388);
+  --accent-foreground: oklch(0.398 0.07 227.392);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.929 0.013 255.508);
+  --input: oklch(0.869 0.022 252.894);
+  --ring: oklch(0.609 0.126 221.723);
+  --chart-1: oklch(0.52 0.105 223.128);
+  --chart-2: oklch(0.715 0.143 215.221);
+  --chart-3: oklch(0.554 0.046 257.417);
+  --chart-4: oklch(0.596 0.145 163.225);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.208 0.042 265.755);
+  --sidebar-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-primary: oklch(0.609 0.126 221.723);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.279 0.041 260.031);
+  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-border: oklch(0.372 0.044 257.287);
+  --sidebar-ring: oklch(0.715 0.143 215.221);
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.968 0.007 247.896);
+  --card: oklch(0.208 0.042 265.755);
+  --card-foreground: oklch(0.968 0.007 247.896);
+  --popover: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.968 0.007 247.896);
+  --primary: oklch(0.789 0.154 211.53);
+  --primary-foreground: oklch(0.129 0.042 264.695);
+  --secondary: oklch(0.279 0.041 260.031);
+  --secondary-foreground: oklch(0.968 0.007 247.896);
+  --muted: oklch(0.279 0.041 260.031);
+  --muted-foreground: oklch(0.704 0.04 256.788);
+  --accent: oklch(0.3 0.05 228);
+  --accent-foreground: oklch(0.956 0.045 203.388);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.129 0.042 264.695);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.789 0.154 211.53);
+  --chart-1: oklch(0.789 0.154 211.53);
+  --chart-2: oklch(0.609 0.126 221.723);
+  --chart-3: oklch(0.704 0.04 256.788);
+  --chart-4: oklch(0.765 0.177 163.223);
+  --chart-5: oklch(0.828 0.189 84.429);
+  --sidebar: oklch(0.17 0.035 265);
+  --sidebar-foreground: oklch(0.968 0.007 247.896);
+  --sidebar-primary: oklch(0.789 0.154 211.53);
+  --sidebar-primary-foreground: oklch(0.129 0.042 264.695);
+  --sidebar-accent: oklch(0.279 0.041 260.031);
+  --sidebar-accent-foreground: oklch(0.968 0.007 247.896);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.789 0.154 211.53);
+  --radius: 0.5rem;
+}

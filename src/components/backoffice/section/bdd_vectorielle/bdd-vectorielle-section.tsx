@@ -7,8 +7,50 @@ import {
   type PaginatedChunks,
   type SourceItem,
 } from "@/api/api"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Database,
+  Eye,
+  Loader2,
+  Search,
+  SearchX,
+  X,
+} from "lucide-react"
+import { BTN_OUTLINE, BTN_PRIMARY, INPUT } from "./form-styles"
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+const ALL_SOURCES = "__all__"
 
 function truncate(text: string | null, max = 150): string {
   if (!text) return "—"
@@ -33,101 +75,153 @@ function buildPageWindow(current: number, total: number): number[] {
 
 // ── StatCard ──────────────────────────────────────────────────────────────────
 
-function StatCard({
+function StatCard({ label, value }: { label: string; value: number | string }) {
+  return (
+    <Card className="min-w-44 flex-1 gap-1 px-5 py-4">
+      <span className="text-2xl font-semibold tabular-nums">{value}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
+    </Card>
+  )
+}
+
+// ── ChunkDialog ───────────────────────────────────────────────────────────────
+
+function MetaField({
   label,
   value,
-  sub,
+  mono = true,
+  className = "",
 }: {
   label: string
-  value: number | string
-  sub?: string
+  value: string | number
+  mono?: boolean
+  className?: string
 }) {
   return (
-    <div className="flex min-w-[150px] flex-1 flex-col gap-1 rounded-lg border border-slate-700 bg-card px-5 py-4">
-      <span className="text-2xl font-bold text-foreground tabular-nums">
-        {value}
-      </span>
-      <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+    <div className={`min-w-0 rounded-lg border bg-muted/40 px-3 py-2.5 ${className}`}>
+      <dt className="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
         {label}
-      </span>
-      {sub && <span className="text-[11px] text-slate-500">{sub}</span>}
+      </dt>
+      <dd
+        className={`text-sm leading-snug break-all ${mono ? "font-mono text-xs" : ""}`}
+      >
+        {value}
+      </dd>
     </div>
   )
 }
 
-// ── ChunkModal ────────────────────────────────────────────────────────────────
-
-function ChunkModal({
+function ChunkDialog({
   chunk,
   onClose,
 }: {
-  chunk: ChunkItem
+  chunk: ChunkItem | null
   onClose: () => void
 }) {
-  const metaRows = [
-    { label: "ID interne", value: String(chunk.id) },
-    { label: "Embedding ID", value: chunk.embedding_id },
-    { label: "Créé le", value: chunk.created_at },
-    { label: "Source", value: chunk.source ?? "—" },
-    { label: "Pages", value: chunk.pages ?? "—" },
-    { label: "Batch", value: chunk.batch ?? "—" },
-    { label: "Inclus RAG", value: chunk.inclus === 1 ? "Oui" : "Non" },
-  ]
+  const included = chunk?.inclus === 1
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="flex max-h-[85vh] w-full max-w-6xl flex-col overflow-y-hidden rounded-xl border border-slate-700 bg-card"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="sticky top-0 z-10 flex items-start justify-between border-b border-slate-700 bg-sidebar px-6 py-2">
-          <div>
-            <span className="mb-1.5 inline-block rounded bg-sidebar px-2 py-0.5 text-[11px] font-bold text-sidebar-foreground">
-              Chunk #{chunk.chunk_index ?? "?"}
-            </span>
-            <h2 className="text-[15px] leading-snug font-semibold text-sidebar-foreground">
-              {basename(chunk.source)}
-            </h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="mt-0.5 ml-4 text-lg leading-none text-slate-400 transition-colors hover:text-white"
-          >
-            ✕
-          </button>
-        </div>
+    <Dialog open={!!chunk} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex max-h-[88vh] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden bg-card p-0 sm:max-w-3xl">
+        {chunk && (
+          <>
+            <DialogHeader className="shrink-0 space-y-0 border-b bg-muted/30 px-6 py-5 pr-14 text-left">
+              <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Database className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <DialogTitle
+                    className="text-base leading-snug font-semibold break-all"
+                    title={chunk.source ?? ""}
+                  >
+                    {basename(chunk.source)}
+                  </DialogTitle>
+                  <DialogDescription asChild>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="secondary">
+                        Chunk n° {chunk.chunk_index ?? "?"}
+                      </Badge>
+                      <Badge variant={included ? "default" : "outline"}>
+                        {included ? "Inclus dans le RAG" : "Exclu du RAG"}
+                      </Badge>
+                      {chunk.pages && (
+                        <Badge variant="outline">Pages {chunk.pages}</Badge>
+                      )}
+                    </div>
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
 
-        {/* Meta */}
-        <div className="flex flex-col gap-2.5 border-b border-slate-700 px-6 py-4">
-          {metaRows.map(({ label, value }) => (
-            <div key={label} className="flex gap-4 text-[13px]">
-              <span className="w-28 shrink-0 text-foreground">{label}</span>
-              <span className="font-mono text-xs break-all text-foreground">
-                {value}
-              </span>
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              <section>
+                <h3 className="mb-2 text-sm font-semibold">Informations</h3>
+                <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <MetaField label="ID interne" value={String(chunk.id)} />
+                  <MetaField label="Créé le" value={chunk.created_at} />
+                  <MetaField
+                    label="Embedding ID"
+                    value={chunk.embedding_id}
+                    className="sm:col-span-2"
+                  />
+                  <MetaField
+                    label="Source"
+                    value={chunk.source ?? "—"}
+                    className="sm:col-span-2"
+                  />
+                  <MetaField label="Pages" value={chunk.pages ?? "—"} />
+                  <MetaField label="Batch" value={chunk.batch ?? "—"} />
+                </dl>
+              </section>
+
+              <section>
+                <h3 className="mb-2 text-sm font-semibold">Contenu du chunk</h3>
+                <div className="max-h-72 overflow-y-auto rounded-lg border bg-muted/40 p-4">
+                  <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">
+                    {chunk.document ?? "Aucun contenu"}
+                  </p>
+                </div>
+              </section>
             </div>
-          ))}
-        </div>
-
-        {/* Content */}
-        <div className="px-6 py-4">
-          <span className="mb-3 block text-[11px] font-bold tracking-wider text-foreground uppercase">
-            Contenu du chunk
-          </span>
-          <pre className="max-h-80 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-2 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap text-slate-300">
-            {chunk.document ?? "Aucun contenu"}
-          </pre>
-        </div>
-      </div>
-    </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }
 
-// ── ChromaViewer ──────────────────────────────────────────────────────────────
+// ── Pagination ────────────────────────────────────────────────────────────────
+
+function PageButton({
+  children,
+  onClick,
+  disabled,
+  active,
+  label,
+}: {
+  children: React.ReactNode
+  onClick: () => void
+  disabled?: boolean
+  active?: boolean
+  label: string
+}) {
+  return (
+    <Button
+      type="button"
+      size="icon"
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      disabled={disabled}
+      onClick={onClick}
+      className={`size-8 text-xs ${active ? BTN_PRIMARY : BTN_OUTLINE}`}
+    >
+      {children}
+    </Button>
+  )
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────────
 
 export const BDDVectorielle = () => {
   const [page, setPage] = useState(1)
@@ -167,7 +261,7 @@ export const BDDVectorielle = () => {
   }, [searchInput])
 
   const handleSourceChange = useCallback((val: string) => {
-    setSourceFilter(val)
+    setSourceFilter(val === ALL_SOURCES ? "" : val)
     setPage(1)
   }, [])
 
@@ -182,286 +276,271 @@ export const BDDVectorielle = () => {
   const chunks = chunksQuery.data
 
   return (
-    <div className="min-h-screen font-sans text-foreground">
-      {/* ── Header ── */}
-      <header className="sticky top-0 z-10 border-b text-foreground backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-6">
-          <span className="text-xl text-indigo-400">⬡</span>
-          <div>
-            <p className="text-sm leading-none font-bold tracking-tight">
-              ChromaDB Explorer
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-400">
-              Visualisation des chunks RAG
-            </p>
-          </div>
+    <div className="flex h-full flex-col gap-6 overflow-y-auto bg-background p-6 sm:p-8">
+      {/* ── Titre ── */}
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <Database className="size-5" />
+        </span>
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">
+            Base vectorielle
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Visualisation des chunks RAG indexés dans ChromaDB
+          </p>
         </div>
-      </header>
+      </div>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
-        {/* ── Stats ── */}
-        <section className="flex flex-wrap gap-3">
-          {statsQuery.isLoading && (
-            <div className="h-20 w-full animate-pulse rounded-lg" />
-          )}
-          {statsQuery.isError && (
-            <div className="w-full rounded-lg border border-red-700/40 bg-red-900/20 px-4 py-3 text-sm text-red-400">
-              Impossible de charger les statistiques — vérifiez que l'API est
-              accessible.
-            </div>
-          )}
-          {stats && (
-            <>
-              <StatCard
-                label="Chunks indexés"
-                value={stats.total_chunks.toLocaleString("fr")}
-              />
-              <StatCard
-                label="Sources (PDFs)"
-                value={stats.total_sources.toLocaleString("fr")}
-              />
-              {stats.collections.map((c) => (
-                <StatCard
-                  key={c.id}
-                  label={`Collection · ${c.name}`}
-                  value={c.total_embeddings.toLocaleString("fr")}
-                />
-              ))}
-            </>
-          )}
-        </section>
-
-        {/* ── Filters ── */}
-        <section className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-[240px] flex-1 gap-2">
-            <input
-              type="text"
-              placeholder="Rechercher dans le contenu…"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-              className="flex-1 rounded-lg border border-slate-700 px-3 py-2 text-sm text-foreground transition-colors outline-none placeholder:text-slate-500 focus:border-indigo-500"
+      {/* ── Stats ── */}
+      <section className="flex flex-wrap gap-3">
+        {statsQuery.isLoading &&
+          [1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-20 min-w-44 flex-1 rounded-xl" />
+          ))}
+        {statsQuery.isError && (
+          <div
+            role="alert"
+            className="w-full rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          >
+            Impossible de charger les statistiques — vérifiez que l'API est
+            accessible.
+          </div>
+        )}
+        {stats && (
+          <>
+            <StatCard
+              label="Chunks indexés"
+              value={stats.total_chunks.toLocaleString("fr")}
             />
-            <button
+            <StatCard
+              label="Sources (PDFs)"
+              value={stats.total_sources.toLocaleString("fr")}
+            />
+            {stats.collections.map((c) => (
+              <StatCard
+                key={c.id}
+                label={`Collection · ${c.name}`}
+                value={c.total_embeddings.toLocaleString("fr")}
+              />
+            ))}
+          </>
+        )}
+      </section>
+
+      {/* ── Table + filtres ── */}
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="flex flex-wrap items-center gap-2 border-b p-3">
+          <div className="flex min-w-60 flex-1 gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Rechercher dans le contenu…"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                className={`h-9 pl-9 ${INPUT}`}
+              />
+            </div>
+            <Button
+              type="button"
+              className={`h-9 ${BTN_PRIMARY}`}
               onClick={handleSearch}
-              className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-indigo-400"
             >
               Rechercher
-            </button>
+            </Button>
           </div>
 
-          <select
-            value={sourceFilter}
-            onChange={(e) => handleSourceChange(e.target.value)}
-            className="min-w-[200px] cursor-pointer rounded-lg border border-slate-700 px-3 py-2 text-sm text-foreground/90 transition-colors outline-none focus:border-indigo-400"
+          <Select
+            value={sourceFilter === "" ? ALL_SOURCES : sourceFilter}
+            onValueChange={handleSourceChange}
           >
-            <option value="">Toutes les sources</option>
-            {(sourcesQuery.data ?? []).map((s) => (
-              <option key={s.source} value={s.source}>
-                {basename(s.source)} ({s.chunk_count})
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className={`h-9 w-56 ${INPUT}`}>
+              <SelectValue placeholder="Toutes les sources" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_SOURCES}>Toutes les sources</SelectItem>
+              {(sourcesQuery.data ?? []).map((s) => (
+                <SelectItem key={s.source} value={s.source}>
+                  {basename(s.source)} ({s.chunk_count})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
           {(activeSearch || sourceFilter) && (
-            <button
+            <Button
+              type="button"
+              variant="outline"
+              className={`h-9 ${BTN_OUTLINE}`}
               onClick={handleReset}
-              className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-foreground transition-colors hover:bg-slate-800 hover:text-slate-200"
             >
-              ✕ Réinitialiser
-            </button>
+              <X />
+              Réinitialiser
+            </Button>
           )}
-        </section>
+        </div>
 
-        {/* ── Table ── */}
-        <section className="overflow-hidden bg-card">
-          {chunksQuery.isLoading && (
-            <div className="flex flex-col items-center justify-center gap-3 py-16 text-slate-400">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-slate-600 border-t-indigo-400" />
-              <p className="text-sm">Chargement des chunks…</p>
+        {chunksQuery.isLoading && (
+          <div className="flex flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
+            <Loader2 className="size-6 animate-spin" />
+            <p className="text-sm">Chargement des chunks…</p>
+          </div>
+        )}
+
+        {chunksQuery.isError && (
+          <div
+            role="alert"
+            className="m-4 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm leading-relaxed text-destructive"
+          >
+            Erreur lors du chargement des données. Vérifiez que l'API FastAPI
+            est démarrée et que{" "}
+            <code className="font-mono text-xs">VITE_API_URL</code> est
+            correctement configuré.
+          </div>
+        )}
+
+        {!chunksQuery.isLoading &&
+          !chunksQuery.isError &&
+          chunks?.items.length === 0 && (
+            <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+              <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <SearchX className="size-5" />
+              </div>
+              <p className="text-sm font-medium">Aucun chunk trouvé</p>
+              <p className="text-sm text-muted-foreground">
+                Modifiez les filtres pour élargir la recherche.
+              </p>
             </div>
           )}
 
-          {chunksQuery.isError && (
-            <div className="m-4 rounded-lg border border-red-700/40 bg-red-900/20 px-4 py-3 text-sm leading-relaxed text-red-400">
-              Erreur lors du chargement des données. Vérifiez que l'API FastAPI
-              est démarrée et que{" "}
-              <code className="font-mono text-xs">VITE_API_URL</code> est
-              correctement configuré.
+        {chunks && chunks.items.length > 0 && (
+          <>
+            <div className="flex items-center justify-between border-b bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
+              <span className="flex items-center gap-2">
+                {chunks.total.toLocaleString("fr")} résultat
+                {chunks.total > 1 ? "s" : ""}
+                {chunksQuery.isFetching && (
+                  <Loader2 className="size-3 animate-spin" />
+                )}
+              </span>
+              <span>
+                Page {chunks.page} / {chunks.total_pages}
+              </span>
             </div>
-          )}
 
-          {!chunksQuery.isLoading &&
-            !chunksQuery.isError &&
-            chunks?.items.length === 0 && (
-              <div className="flex flex-col items-center justify-center gap-2 py-16 text-slate-500">
-                <span className="text-3xl">◈</span>
-                <p className="text-sm font-semibold text-slate-300">
-                  Aucun chunk trouvé
-                </p>
-                <p className="text-xs">
-                  Modifiez les filtres pour élargir la recherche
-                </p>
-              </div>
-            )}
-
-          {chunks && chunks.items.length > 0 && (
-            <>
-              {/* Bar */}
-              <div className="flex items-center justify-between border-b border-slate-700 px-5 py-3 text-xs text-slate-400">
-                <span className="flex items-center gap-2">
-                  {chunks.total.toLocaleString("fr")} résultat
-                  {chunks.total > 1 ? "s" : ""}
-                  {chunksQuery.isFetching && (
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400" />
-                  )}
-                </span>
-                <span>
-                  Page {chunks.page} / {chunks.total_pages}
-                </span>
-              </div>
-
-              {/* Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full border border-slate-800 text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-700 text-[11px] font-semibold tracking-wider text-foreground uppercase">
-                      <th className="px-4 py-3 text-left">ID</th>
-                      <th className="px-4 py-3 text-left">Source</th>
-                      <th className="px-4 py-3 text-center">Chunk n°</th>
-                      <th className="hidden min-w-[280px] px-4 py-3 text-left md:table-cell">
-                        Aperçu
-                      </th>
-                      <th className="hidden px-4 py-3 text-left lg:table-cell">
-                        Créé le
-                      </th>
-                      <th className="px-4 py-3 text-center">Inclus RAG</th>
-                      <th className="px-4 py-3 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {chunks.items.map((chunk) => (
-                      <tr key={chunk.id} className="transition-colors">
-                        <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-foreground/80">
-                          {chunk.id}
-                        </td>
-                        <td
-                          className="max-w-[180px] truncate px-4 py-3 font-medium text-foreground/80"
-                          title={chunk.source ?? ""}
-                        >
-                          {basename(chunk.source)}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {chunk.chunk_index !== null ? (
-                            <span className="inline-block rounded px-1.5 py-0.5 font-mono text-[11px] font-bold text-foreground/80">
-                              {chunk.chunk_index}
-                            </span>
-                          ) : (
-                            <span className="text-slate-600">—</span>
-                          )}
-                        </td>
-                        <td className="hidden max-w-sm px-4 py-3 text-xs leading-relaxed text-foreground/80 md:table-cell">
-                          {truncate(chunk.document)}
-                        </td>
-                        <td className="hidden px-4 py-3 font-mono text-xs whitespace-nowrap text-foreground/80 lg:table-cell">
-                          {chunk.created_at.slice(0, 10)}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <span
-                            className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                              chunk.inclus === 1
-                                ? "bg-emerald-500/15 text-emerald-400"
-                                : "bg-slate-500/15 text-slate-400"
-                            }`}
-                          >
-                            {chunk.inclus === 1 ? "Inclus" : "Exclu"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <button
-                            onClick={() => setSelectedChunk(chunk)}
-                            className="text-sm rounded-md border border-b-3 border-slate-600 px-4 py-0.5 text-foreground/80 transition-colors hover:border-indigo-500/50 hover:bg-indigo-500/10"
-                          >
-                            Afficher
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Pagination */}
-              <div className="flex items-center justify-center gap-1.5 border-t border-slate-700 px-5 py-4">
-                {[
-                  {
-                    label: "«",
-                    action: () => setPage(1),
-                    disabled: chunks.page <= 1,
-                  },
-                  {
-                    label: "‹",
-                    action: () => setPage((p) => p - 1),
-                    disabled: chunks.page <= 1,
-                  },
-                ].map(({ label, action, disabled }) => (
-                  <button
-                    key={label}
-                    disabled={disabled}
-                    onClick={action}
-                    className="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs text-foreground/80 transition-colors hover:text-foreground/80 disabled:cursor-not-allowed disabled:opacity-30"
-                  >
-                    {label}
-                  </button>
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">ID</TableHead>
+                  <TableHead>Source</TableHead>
+                  <TableHead className="text-center">Chunk n°</TableHead>
+                  <TableHead className="hidden min-w-72 md:table-cell">
+                    Aperçu
+                  </TableHead>
+                  <TableHead className="hidden lg:table-cell">Créé le</TableHead>
+                  <TableHead className="text-center">RAG</TableHead>
+                  <TableHead className="pr-4 text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {chunks.items.map((chunk) => (
+                  <TableRow key={chunk.id}>
+                    <TableCell className="pl-4 font-mono text-xs text-muted-foreground">
+                      {chunk.id}
+                    </TableCell>
+                    <TableCell
+                      className="max-w-48 truncate font-medium"
+                      title={chunk.source ?? ""}
+                    >
+                      {basename(chunk.source)}
+                    </TableCell>
+                    <TableCell className="text-center font-mono text-xs">
+                      {chunk.chunk_index ?? (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden max-w-sm text-xs leading-relaxed whitespace-normal text-muted-foreground md:table-cell">
+                      {truncate(chunk.document)}
+                    </TableCell>
+                    <TableCell className="hidden font-mono text-xs text-muted-foreground lg:table-cell">
+                      {chunk.created_at.slice(0, 10)}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Badge
+                        variant={chunk.inclus === 1 ? "default" : "outline"}
+                      >
+                        {chunk.inclus === 1 ? "Inclus" : "Exclu"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="pr-4 text-right">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={BTN_OUTLINE}
+                        onClick={() => setSelectedChunk(chunk)}
+                      >
+                        <Eye />
+                        Afficher
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
+              </TableBody>
+            </Table>
 
-                {buildPageWindow(chunks.page, chunks.total_pages).map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => setPage(n)}
-                    className={`min-w-[32px] rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                      n === chunks.page
-                        ? "border-indigo-500 bg-indigo-500 text-white"
-                        : "border-slate-700 text-slate-400 hover:border-indigo-500 hover:text-indigo-400"
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
+            {/* Pagination */}
+            <div className="flex items-center justify-center gap-1.5 border-t px-4 py-3">
+              <PageButton
+                label="Première page"
+                disabled={chunks.page <= 1}
+                onClick={() => setPage(1)}
+              >
+                <ChevronsLeft className="size-4" />
+              </PageButton>
+              <PageButton
+                label="Page précédente"
+                disabled={chunks.page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                <ChevronLeft className="size-4" />
+              </PageButton>
 
-                {[
-                  {
-                    label: "›",
-                    action: () => setPage((p) => p + 1),
-                    disabled: chunks.page >= chunks.total_pages,
-                  },
-                  {
-                    label: "»",
-                    action: () => setPage(chunks.total_pages),
-                    disabled: chunks.page >= chunks.total_pages,
-                  },
-                ].map(({ label, action, disabled }) => (
-                  <button
-                    key={label}
-                    disabled={disabled}
-                    onClick={action}
-                    className="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs text-slate-400 transition-colors hover:border-indigo-500 hover:text-indigo-400 disabled:cursor-not-allowed disabled:opacity-30"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
-      </main>
+              {buildPageWindow(chunks.page, chunks.total_pages).map((n) => (
+                <PageButton
+                  key={n}
+                  label={`Page ${n}`}
+                  active={n === chunks.page}
+                  onClick={() => setPage(n)}
+                >
+                  {n}
+                </PageButton>
+              ))}
 
-      {selectedChunk && (
-        <ChunkModal
-          chunk={selectedChunk}
-          onClose={() => setSelectedChunk(null)}
-        />
-      )}
+              <PageButton
+                label="Page suivante"
+                disabled={chunks.page >= chunks.total_pages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                <ChevronRight className="size-4" />
+              </PageButton>
+              <PageButton
+                label="Dernière page"
+                disabled={chunks.page >= chunks.total_pages}
+                onClick={() => setPage(chunks.total_pages)}
+              >
+                <ChevronsRight className="size-4" />
+              </PageButton>
+            </div>
+          </>
+        )}
+      </Card>
+
+      <ChunkDialog
+        chunk={selectedChunk}
+        onClose={() => setSelectedChunk(null)}
+      />
     </div>
   )
 }

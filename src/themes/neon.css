@@ -1,0 +1,74 @@
+/* @name Néon */
+/* Thème « Néon » — Magenta électrique sur nuit violette.
+   Mêmes variables que :root / .dark de index.css, seules les couleurs changent. */
+
+:root {
+  --background: oklch(0.965 0.015 310);
+  --foreground: oklch(0.1448 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.1448 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.1448 0 0);
+  --primary: oklch(0.55 0.26 340);
+  --primary-foreground: oklch(0.97 0.006 340);
+  --secondary: oklch(0.94 0.018 310);
+  --secondary-foreground: oklch(0.25 0.06 340);
+  --muted: oklch(0.955 0.009 310);
+  --muted-foreground: oklch(0.5 0.015 310);
+  --accent: oklch(0.93 0.024 200);
+  --accent-foreground: oklch(0.25 0.08 200);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.86 0.01 310);
+  --input: oklch(0.7 0.012 310);
+  --ring: oklch(0.53 0.234 340);
+  --chart-1: oklch(0.5 0.16 340);
+  --chart-2: oklch(0.72 0.14 200);
+  --chart-3: oklch(0.62 0.2 290);
+  --chart-4: oklch(0.5 0.13 150);
+  --chart-5: oklch(0.68 0.13 60);
+  --sidebar: oklch(0.17 0.06 295);
+  --sidebar-foreground: oklch(0.97 0.009 295);
+  --sidebar-primary: oklch(0.55 0.26 340);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.55 0.26 340);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(0.8699 0 0);
+  --sidebar-ring: oklch(0.55 0.26 340);
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: oklch(0.15 0.03 290);
+  --foreground: oklch(0.9851 0 0);
+  --card: oklch(0.19 0.03 290);
+  --card-foreground: oklch(0.9851 0 0);
+  --popover: oklch(0.22 0.03 290);
+  --popover-foreground: oklch(0.9851 0 0);
+  --primary: oklch(0.75 0.22 340);
+  --primary-foreground: oklch(0.1448 0 0);
+  --secondary: oklch(0.27 0.036 290);
+  --secondary-foreground: oklch(0.9851 0 0);
+  --muted: oklch(0.27 0.036 290);
+  --muted-foreground: oklch(0.709 0.012 290);
+  --accent: oklch(0.3 0.045 200);
+  --accent-foreground: oklch(0.9851 0 0);
+  --destructive: oklch(0.65 0.19 22);
+  --destructive-foreground: oklch(0.9851 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 28%);
+  --ring: oklch(0.75 0.22 340);
+  --chart-1: oklch(0.75 0.22 340);
+  --chart-2: oklch(0.6 0.15 200);
+  --chart-3: oklch(0.65 0.14 290);
+  --chart-4: oklch(0.68 0.12 150);
+  --chart-5: oklch(0.72 0.11 60);
+  --sidebar: oklch(0.115 0.05 290);
+  --sidebar-foreground: oklch(0.9851 0 0);
+  --sidebar-primary: oklch(0.75 0.22 340);
+  --sidebar-primary-foreground: oklch(0.1448 0 0);
+  --sidebar-accent: oklch(0.27 0.075 290);
+  --sidebar-accent-foreground: oklch(0.9851 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.75 0.22 340);
+}

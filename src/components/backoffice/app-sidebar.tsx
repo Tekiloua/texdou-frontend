@@ -121,13 +121,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     <Sidebar
       collapsible="icon"
       {...props}
-      className="bg-sidebar-background border-r border-sidebar-foreground/5"
     >
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarGroupLabel className="mt-2 ml-2 font-extrabold text-sidebar-foreground data-[slot=sidebar-menu-button]:p-1.5!">
-            <Book className="mr-2 size-10" />
-            <span className="text-[16px]">TEXDOU</span>
+          <SidebarGroupLabel className="mt-2 ml-2 h-auto gap-2 font-semibold text-sidebar-foreground">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Book className="size-4" />
+            </span>
+            <span className="text-base tracking-tight">TEXDOU</span>
           </SidebarGroupLabel>
         </SidebarMenuItem>
       </SidebarMenu>

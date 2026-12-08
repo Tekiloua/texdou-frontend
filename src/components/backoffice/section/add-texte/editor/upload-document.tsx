@@ -96,7 +96,7 @@ function FileThumbnail({ file }: { file: File }) {
 
   // Repli (PDF pas encore rendu, en erreur, ou type de fichier inattendu).
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-100 text-slate-400">
+    <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-muted text-muted-foreground">
       <FileText className="h-6 w-6" />
       {isPdf && !pdfError && <span className="text-[10px]">Génération…</span>}
     </div>
@@ -139,7 +139,7 @@ export function UploadDocument({
                 onClick={() =>
                   onFilesChange(files.filter((_, i) => i !== index))
                 }
-                className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-white/90 text-slate-500 opacity-0 shadow transition-opacity group-hover:opacity-100 hover:bg-red-50 hover:text-red-500"
+                className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground opacity-0 shadow transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive"
                 title="Retirer le fichier"
               >
                 <X className="h-3 w-3" />
@@ -152,13 +152,13 @@ export function UploadDocument({
       {/* Zone de dépôt, toujours visible pour permettre d'ajouter d'autres fichiers */}
       <label
         htmlFor="files-upload-inline"
-        className="flex cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed border-cyan-700 bg-cyan-50/40 px-4 py-3 text-sm transition-colors hover:bg-cyan-50"
+        className="flex cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed border-primary bg-primary/5 px-4 py-3 text-sm transition-colors hover:bg-primary/10"
       >
-        <FileUp className="h-5 w-5 shrink-0 text-slate-400" />
-        <span className="text-slate-600">
+        <FileUp className="h-5 w-5 shrink-0 text-primary" />
+        <span className="text-foreground">
           Cliquez pour joindre des fichiers (plusieurs autorisés)
         </span>
-        <span className="ml-auto text-xs text-slate-400">
+        <span className="ml-auto text-xs text-muted-foreground">
           Formats : images, .pdf
         </span>
         <input

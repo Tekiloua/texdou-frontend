@@ -12,6 +12,17 @@ import {
 import type { CategorieFilter, DateFilter, RagFilter, SortOrder } from "./textes-section"
 import { useAuthStore } from "@/store/useAuthStore"
 
+// Classes partagées : champs et boutons bien visibles (tokens shadcn)
+// — identiques à la page "Statut de texte".
+const INPUT =
+  "border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+const BTN_PRIMARY =
+  "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+const BTN_OUTLINE =
+  "border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground"
+const BTN_DESTRUCTIVE =
+  "bg-destructive text-white shadow-xs hover:bg-destructive/90"
+
 export function TextesFiltre({
   search,
   onSearchChange,
@@ -63,7 +74,7 @@ export function TextesFiltre({
               value={dateFilter}
               onValueChange={(v) => onDateFilterChange(v as DateFilter)}
             >
-              <SelectTrigger className="h-9 w-38 border-foreground/20 text-sm text-slate-600">
+              <SelectTrigger className={`h-9 w-38 text-sm ${INPUT}`}>
                 <SelectValue placeholder="Toutes les dates" />
               </SelectTrigger>
               <SelectContent>
@@ -78,7 +89,7 @@ export function TextesFiltre({
               value={sortOrder}
               onValueChange={(v) => onSortOrderChange(v as SortOrder)}
             >
-              <SelectTrigger className="h-9 w-44 border-foreground/20 text-sm text-slate-600">
+              <SelectTrigger className={`h-9 w-44 text-sm ${INPUT}`}>
                 <SelectValue placeholder="Trier par date" />
               </SelectTrigger>
               <SelectContent>
@@ -106,7 +117,7 @@ export function TextesFiltre({
               value={categorieFilter}
               onValueChange={(v) => onCategorieFilterChange(v as CategorieFilter)}
             >
-              <SelectTrigger className="h-9 w-44 border-foreground/20 text-sm text-slate-600">
+              <SelectTrigger className={`h-9 w-44 text-sm ${INPUT}`}>
                 <SelectValue placeholder="Toutes les catégories" />
               </SelectTrigger>
               <SelectContent>
@@ -124,7 +135,7 @@ export function TextesFiltre({
                 value={ragFilter}
                 onValueChange={(v) => onRagFilterChange(v as RagFilter)}
               >
-                <SelectTrigger className="h-9 w-40 border-foreground/20 text-sm text-slate-600">
+                <SelectTrigger className={`h-9 w-40 text-sm ${INPUT}`}>
                   <SelectValue placeholder="RAG" />
                 </SelectTrigger>
                 <SelectContent>
@@ -136,8 +147,9 @@ export function TextesFiltre({
             )}
 
             <Button
+              variant="outline"
               size="sm"
-              className="h-9 gap-1.5 border-b-4 border-foreground/20 text-slate-600 hover:bg-slate-200 active:border-b"
+              className={`h-9 gap-1.5 ${BTN_OUTLINE}`}
               onClick={onResetFilters}
             >
               <Filter className="size-3" />
@@ -148,7 +160,7 @@ export function TextesFiltre({
               size="sm"
               onClick={onApply}
               disabled={isApplying}
-              className="h-9 gap-1.5 border-b-4 border-teal-800 bg-teal-600 text-white hover:bg-teal-700 active:border-b disabled:cursor-not-allowed disabled:opacity-70"
+              className={`h-9 gap-1.5 ${BTN_PRIMARY}`}
             >
               <Check className="size-3" />
               {isApplying ? "Application…" : "Appliquer"}
@@ -161,7 +173,9 @@ export function TextesFiltre({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-9 gap-1.5 border-b-4 border-foreground/20 hover:bg-slate-200"
+                  className={`h-9 gap-1.5 ${
+                    selectedCount > 0 ? BTN_DESTRUCTIVE : BTN_OUTLINE
+                  }`}
                   onClick={onDeleteClick}
                   disabled={selectedCount === 0}
                 >
@@ -174,23 +188,23 @@ export function TextesFiltre({
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Rechercher des textes"
-            className="h-9 border-foreground/20 pl-8 text-sm"
+            className={`h-9 pl-8 text-sm ${INPUT}`}
           />
         </div>
       </div>
 
       {/* Compteur (la pagination a été retirée au profit d'un scroll dans le tableau) */}
-      <div className="flex flex-col gap-2 border-t border-slate-100 px-6 py-2.5 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 border-t px-6 py-2.5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
         <span>
-          <span className="font-medium text-slate-700">{totalCount}</span> texte
+          <span className="font-medium text-foreground">{totalCount}</span> texte
           {totalCount > 1 ? "s" : ""}
           {selectedCount > 0 && (
-            <span className="ml-2 text-teal-700">
+            <span className="ml-2 text-primary">
               · {selectedCount} sélectionné(s)
             </span>
           )}

@@ -9,7 +9,7 @@ import { AlignLeft, FileText } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { fetchCategories, fetchStatuts, fetchThemes } from "@/api/api"
 
-import { SectionCard, AddLinkButton, FieldLabel } from "./helper/ui-helpers"
+import { SectionCard, AddLinkButton, FieldLabel, INPUT } from "./helper/ui-helpers"
 import { CheckTree } from "./helper/check-tree"
 import { buildCheckTree } from "./lib/classification-utils"
 import { SuggestionBanner } from "./editor/suggestion-banner"
@@ -233,10 +233,11 @@ export function TitreClassificationSection({
             id="titre"
             {...register("titre", { required: true })}
             placeholder="Ex. Arrêté portant modification du régime douanier…"
-            className="border-foreground/20 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+            className={`h-10 ${INPUT}`}
+            aria-invalid={Boolean(titreError)}
           />
           {titreError && (
-            <p className="mt-1 text-xs text-red-500">
+            <p className="mt-1 text-xs text-destructive">
               Le titre est obligatoire.
             </p>
           )}
@@ -261,11 +262,11 @@ export function TitreClassificationSection({
           }
         >
           {isLoadingCategories ? (
-            <p className="py-4 text-center text-xs text-slate-400">
+            <p className="py-4 text-center text-xs text-muted-foreground">
               Chargement des catégories…
             </p>
           ) : errorCategories ? (
-            <p className="py-4 text-center text-xs text-red-500">
+            <p className="py-4 text-center text-xs text-destructive">
               Impossible de charger les catégories.
             </p>
           ) : (
@@ -281,7 +282,7 @@ export function TitreClassificationSection({
             <button
               type="button"
               onClick={() => clearClassification("categories")}
-              className="mt-3 text-xs text-slate-400 transition-colors hover:text-red-500"
+              className="mt-3 text-xs text-muted-foreground transition-colors hover:text-destructive"
             >
               Effacer la sélection
             </button>
@@ -301,11 +302,11 @@ export function TitreClassificationSection({
           }
         >
           {isLoadingStatuts ? (
-            <p className="py-4 text-center text-xs text-slate-400">
+            <p className="py-4 text-center text-xs text-muted-foreground">
               Chargement des statuts…
             </p>
           ) : errorStatuts ? (
-            <p className="py-4 text-center text-xs text-red-500">
+            <p className="py-4 text-center text-xs text-destructive">
               Impossible de charger les statuts.
             </p>
           ) : (
@@ -321,7 +322,7 @@ export function TitreClassificationSection({
             <button
               type="button"
               onClick={() => clearClassification("statuts")}
-              className="mt-3 text-xs text-slate-400 transition-colors hover:text-red-500"
+              className="mt-3 text-xs text-muted-foreground transition-colors hover:text-destructive"
             >
               Effacer la sélection
             </button>
@@ -341,11 +342,11 @@ export function TitreClassificationSection({
           }
         >
           {isLoadingThemes ? (
-            <p className="py-4 text-center text-xs text-slate-400">
+            <p className="py-4 text-center text-xs text-muted-foreground">
               Chargement des thèmes…
             </p>
           ) : errorThemes ? (
-            <p className="py-4 text-center text-xs text-red-500">
+            <p className="py-4 text-center text-xs text-destructive">
               Impossible de charger les thèmes.
             </p>
           ) : (
@@ -361,7 +362,7 @@ export function TitreClassificationSection({
             <button
               type="button"
               onClick={() => clearClassification("themes")}
-              className="mt-3 text-xs text-slate-400 transition-colors hover:text-red-500"
+              className="mt-3 text-xs text-muted-foreground transition-colors hover:text-destructive"
             >
               Effacer la sélection
             </button>

@@ -3,14 +3,17 @@ import { useQuery } from "@tanstack/react-query"
 import {
   FilePenLine,
   FileText,
+  History,
   Search,
+  SearchX,
   ArrowRight,
-  Loader2,
   AlertCircle,
 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { Skeleton } from "@/components/ui/skeleton"
+import { INPUT } from "./form-styles"
 import { fetchHistoriques, type HistoriqueRecord } from "@/api/api"
 import { decodeTitle } from "@/hooks/decode-html"
 
@@ -83,11 +86,21 @@ function groupByDay(entries: HistoriqueEntry[]) {
   return groups
 }
 
-const statutBadge: Record<string, string> = {
-  Brouillon:
-    "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800",
-  Publié:
-    "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-400 dark:border-emerald-900",
+const STATUT_VARIANT: Record<string, "default" | "secondary" | "outline"> = {
+  Brouillon: "secondary",
+  Publié: "default",
+}
+
+function StatutBadge({ statut }: { statut: string | null }) {
+  return (
+    <Badge variant={STATUT_VARIANT[statut ?? ""] ?? "outline"}>
+      {statut ?? "—"}
+    </Badge>
+  )
+}
+
+function shorten(text: string, max = 150) {
+  return text.length > max ? `${text.slice(0, max)}…` : text
 }
 
 // ─── Composant principal ──────────────────────────────────────────────────────
@@ -108,30 +121,29 @@ export const HistoriqueSection = () => {
 
   const filtered = useMemo(() => {
     const entries = (historiques ?? []).map(toEntry)
+    const q = search.trim().toLowerCase()
 
     return entries
-      .filter((e) => {
-        const q = search.trim().toLowerCase()
-        if (q === "") return true
-        return (
+      .filter(
+        (e) =>
+          q === "" ||
           e.cible.toLowerCase().includes(q) ||
           e.auteur.toLowerCase().includes(q)
-        )
-      })
+      )
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   }, [historiques, search])
 
   const groups = groupByDay(filtered)
 
   return (
-    <div className="flex h-full flex-col space-y-4 bg-background px-14 py-6">
+    <div className="flex h-full flex-col gap-6 overflow-y-auto bg-background p-6 sm:p-8">
       {/* ── Titre ── */}
-      <div className="flex items-center gap-2">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/15 to-blue-500/15 text-emerald-600 dark:text-emerald-400">
-          <FileText className="h-5 w-5" />
-        </div>
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <History className="size-5" />
+        </span>
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Historique</h2>
+          <h1 className="text-xl font-semibold tracking-tight">Historique</h1>
           <p className="text-sm text-muted-foreground">
             Journal des changements de statut effectués sur les textes
           </p>
@@ -139,127 +151,107 @@ export const HistoriqueSection = () => {
       </div>
 
       {/* ── Recherche ── */}
-      <Card className="rounded-xl border border-foreground/20">
-        <CardContent className="pt-6">
-          <div className="relative">
-            <Search className="absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Rechercher un texte ou un auteur..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="border-foreground/20 pl-8"
-            />
-          </div>
-        </CardContent>
-      </Card>
+      <div className="relative max-w-md">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          placeholder="Rechercher un texte ou un auteur…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className={`h-10 pl-9 ${INPUT}`}
+        />
+      </div>
 
       {/* ── États de chargement / erreur ── */}
       {isLoading && (
-        <Card className="border-dashed border-border/60">
-          <CardContent className="flex items-center justify-center gap-2 py-16 pt-6 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Chargement de l'historique...
-          </CardContent>
-        </Card>
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-20 rounded-xl" />
+          ))}
+        </div>
       )}
 
       {isError && (
-        <Card className="border-dashed border-red-300">
-          <CardContent className="flex items-center justify-center gap-2 py-16 pt-6 text-sm text-red-600">
-            <AlertCircle className="h-4 w-4" />
-            Impossible de charger l'historique
-            {error instanceof Error ? ` : ${error.message}` : ""}
-          </CardContent>
-        </Card>
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <AlertCircle className="size-4 shrink-0" />
+          Impossible de charger l'historique
+          {error instanceof Error ? ` : ${error.message}` : ""}
+        </div>
       )}
 
       {/* ── Timeline ── */}
       {!isLoading && !isError && (
         <>
           {groups.length === 0 ? (
-            <Card className="border-dashed border-border/60">
-              <CardContent className="py-16 pt-6 text-center text-sm text-muted-foreground">
-                Aucune action ne correspond à ces critères.
+            <Card className="border-dashed">
+              <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
+                <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <SearchX className="size-5" />
+                </div>
+                <p className="text-sm font-medium">Aucune action</p>
+                <p className="text-sm text-muted-foreground">
+                  Aucune action ne correspond à ces critères.
+                </p>
               </CardContent>
             </Card>
           ) : (
             <div className="space-y-8">
               {groups.map((group) => (
-                <div key={group.label}>
-                  <h3 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <section key={group.label}>
+                  <h2 className="mb-3 text-sm font-semibold text-muted-foreground">
                     {group.label}
-                  </h3>
+                  </h2>
 
                   <div className="relative pl-6">
                     {/* Ligne verticale de la timeline */}
-                    <div className="absolute top-1 bottom-1 left-[7px] w-px bg-border" />
+                    <div className="absolute top-2 bottom-2 left-[7px] w-px bg-border" />
 
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                       {group.entries.map((entry) => (
-                        <div key={entry.id} className="relative flex gap-3">
+                        <div key={entry.id} className="relative">
                           {/* Point sur la timeline */}
-                          <span className="absolute top-1.5 left-[-24px] h-3.5 w-3.5 rounded-full bg-amber-500 ring-4 ring-background" />
+                          <span className="absolute top-4 -left-6 size-3.5 rounded-full bg-primary ring-4 ring-background" />
 
-                          <Card className="flex-1 rounded-xl border border-foreground/20">
-                            <CardContent className="px-4 py-3">
-                              <div className="flex items-start justify-between gap-4">
-                                <div className="flex min-w-0 items-start gap-3">
-                                  <div className="mt-0.5 shrink-0 text-muted-foreground">
-                                    <FileText className="h-4 w-4" />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="truncate text-sm font-medium text-foreground">
-                                      {decodeTitle(entry.cible).slice(0, 150)}
-                                      ...
-                                    </p>
-                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                      Texte · par{" "}
-                                      <span className="font-medium text-foreground/80">
-                                        {entry.auteur}
-                                      </span>
-                                    </p>
+                          <Card className="py-0">
+                            <CardContent className="flex items-start justify-between gap-4 px-4 py-3">
+                              <div className="flex min-w-0 items-start gap-3">
+                                <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium break-words">
+                                    {shorten(decodeTitle(entry.cible))}
+                                  </p>
+                                  <p className="mt-0.5 text-xs text-muted-foreground">
+                                    Texte · par{" "}
+                                    <span className="font-medium text-foreground">
+                                      {entry.auteur}
+                                    </span>
+                                  </p>
 
-                                    <div className="mt-2 flex items-center gap-1.5 text-xs">
-                                      <span className="w-16 shrink-0 text-muted-foreground">
-                                        Statut
-                                      </span>
-                                      {entry.ancien && (
-                                        <>
-                                          <Badge
-                                            variant="outline"
-                                            className={`px-1.5 py-0 text-[11px] ${
-                                              statutBadge[entry.ancien] ?? ""
-                                            }`}
-                                          >
-                                            {entry.ancien}
-                                          </Badge>
-                                          <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                                        </>
-                                      )}
-                                      <Badge
-                                        variant="outline"
-                                        className={`px-1.5 py-0 text-[11px] ${
-                                          statutBadge[entry.nouveau ?? ""] ?? ""
-                                        }`}
-                                      >
-                                        {entry.nouveau}
-                                      </Badge>
-                                    </div>
+                                  <div className="mt-2 flex items-center gap-2 text-xs">
+                                    <span className="text-muted-foreground">
+                                      Statut
+                                    </span>
+                                    {entry.ancien && (
+                                      <>
+                                        <StatutBadge statut={entry.ancien} />
+                                        <ArrowRight className="size-3 text-muted-foreground" />
+                                      </>
+                                    )}
+                                    <StatutBadge statut={entry.nouveau} />
                                   </div>
                                 </div>
+                              </div>
 
-                                <div className="flex shrink-0 flex-col items-end gap-1.5">
-                                  <Badge
-                                    variant="outline"
-                                    className="gap-1 border-amber-200 bg-amber-50 text-xs font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400"
-                                  >
-                                    <FilePenLine className="h-3 w-3" />
-                                    Modification
-                                  </Badge>
-                                  <span className="text-xs text-muted-foreground tabular-nums">
-                                    {formatTime(entry.date)}
-                                  </span>
-                                </div>
+                              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                                <Badge variant="outline" className="gap-1">
+                                  <FilePenLine className="size-3" />
+                                  Modification
+                                </Badge>
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                  {formatTime(entry.date)}
+                                </span>
                               </div>
                             </CardContent>
                           </Card>
@@ -267,7 +259,7 @@ export const HistoriqueSection = () => {
                       ))}
                     </div>
                   </div>
-                </div>
+                </section>
               ))}
             </div>
           )}

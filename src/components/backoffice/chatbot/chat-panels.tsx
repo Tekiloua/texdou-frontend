@@ -19,6 +19,12 @@ import {
 } from "@/components/ui/sheet"
 import type { ConversationRecord } from "@/api/api"
 
+// Classes partagées (tokens shadcn) — identiques à la page "Statut de texte".
+const INPUT =
+  "border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+const BTN_PRIMARY =
+  "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+
 function formatDate(date: Date): string {
   const d = new Date(date)
   const today = new Date()
@@ -93,10 +99,10 @@ export function HistorySheet({
         side="right"
         className="flex w-[88%] flex-col gap-0 p-0 sm:w-[380px]"
       >
-        <SheetHeader className="border-b border-slate-200 px-4 py-4">
-          <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight text-slate-900">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-700">
-              <MessageSquare size={14} className="text-white" />
+        <SheetHeader className="border-b px-4 py-4">
+          <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary">
+              <MessageSquare size={14} className="text-primary-foreground" />
             </div>
             Historique
           </SheetTitle>
@@ -108,7 +114,7 @@ export function HistorySheet({
               onNew()
               onOpenChange(false)
             }}
-            className="h-9 w-full gap-2 bg-cyan-700 text-xs text-white hover:bg-cyan-800"
+            className={`h-9 w-full gap-2 text-xs ${BTN_PRIMARY}`}
           >
             <Plus size={14} />
             Nouvelle conversation
@@ -117,7 +123,7 @@ export function HistorySheet({
 
         <div className="flex-1 overflow-y-auto px-2 pb-4">
           {isLoading && (
-            <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-400">
+            <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
               <Loader2 size={14} className="animate-spin" />
               Chargement…
             </div>
@@ -127,8 +133,8 @@ export function HistorySheet({
             Object.entries(groups).map(([label, convs]) => (
               <div key={label} className="mb-3">
                 <div className="flex items-center gap-1.5 px-2 py-1.5">
-                  <Clock size={11} className="text-slate-400" />
-                  <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                  <Clock size={11} className="text-muted-foreground" />
+                  <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                     {label}
                   </span>
                 </div>
@@ -143,8 +149,8 @@ export function HistorySheet({
                     }}
                     className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 transition-colors ${
                       activeId === conv.id
-                        ? "bg-cyan-50 text-cyan-800"
-                        : "text-slate-600 hover:bg-slate-50"
+                        ? "bg-muted text-foreground"
+                        : "text-muted-foreground hover:bg-muted/50"
                     } `}
                   >
                     <MessageSquare size={13} className="shrink-0 opacity-60" />
@@ -166,7 +172,7 @@ export function HistorySheet({
                           }
                         }}
                         onBlur={commitEditing}
-                        className="h-6 flex-1 border-cyan-300 bg-white px-1.5 text-xs"
+                        className={`h-6 flex-1 px-1.5 text-xs ${INPUT}`}
                       />
                     ) : (
                       <span className="flex-1 truncate text-xs">
@@ -180,7 +186,7 @@ export function HistorySheet({
                           e.stopPropagation()
                           commitEditing()
                         }}
-                        className="rounded p-0.5 text-cyan-700 hover:text-cyan-900"
+                        className="rounded p-0.5 text-primary hover:text-primary/80"
                       >
                         <Check size={12} />
                       </button>
@@ -190,7 +196,7 @@ export function HistorySheet({
                           e.stopPropagation()
                           startEditing(conv)
                         }}
-                        className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:text-cyan-700"
+                        className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-primary"
                       >
                         <Pencil size={12} />
                       </button>
@@ -201,7 +207,7 @@ export function HistorySheet({
                         e.stopPropagation()
                         onDelete(conv.id)
                       }}
-                      className="rounded p-0.5 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500"
+                      className="rounded p-0.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
                     >
                       <Trash2 size={12} />
                     </button>
@@ -211,7 +217,7 @@ export function HistorySheet({
             ))}
 
           {!isLoading && conversations.length === 0 && (
-            <p className="mt-8 px-4 text-center text-xs text-slate-400">
+            <p className="mt-8 px-4 text-center text-xs text-muted-foreground">
               Aucune conversation pour l'instant.
             </p>
           )}
@@ -251,10 +257,10 @@ export function SettingsSheet({
         side="right"
         className="flex w-[88%] flex-col gap-0 p-0 sm:w-[380px]"
       >
-        <SheetHeader className="border-b border-card-foreground px-4 py-4">
-          <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight text-slate-900">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-700">
-              <Settings size={14} className="text-white" />
+        <SheetHeader className="border-b px-4 py-4">
+          <SheetTitle className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-primary">
+              <Settings size={14} className="text-primary-foreground" />
             </div>
             Paramètres
           </SheetTitle>

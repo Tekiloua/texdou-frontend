@@ -12,7 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import {
   Select,
   SelectContent,
@@ -28,7 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Search, ArrowUpDown } from "lucide-react"
+import { Search, SearchX, ArrowUpDown } from "lucide-react"
 import { deleteCategories } from "@/api/api"
 import { useQueryClient } from "@tanstack/react-query"
 import type {
@@ -37,6 +37,14 @@ import type {
   SortDirection,
   SortKey,
 } from "./types/categorie-types"
+
+// Classes partagées : champs et boutons bien visibles (tokens shadcn)
+const INPUT =
+  "border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+const BTN_OUTLINE =
+  "border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground"
+const BTN_DESTRUCTIVE =
+  "bg-destructive text-white shadow-xs hover:bg-destructive/90"
 
 interface CategoryTableCardProps {
   flatRows: CategoryRow[]
@@ -78,8 +86,10 @@ export const CategoryTableCard = ({ flatRows }: CategoryTableCardProps) => {
     return list
   }, [flatRows, search, sortKey, sortDir])
 
+  const selectedInView = visibleList.filter((c) => selectedIds.has(c.id)).length
   const allVisibleSelected: boolean =
-    visibleList.length > 0 && visibleList.every((c) => selectedIds.has(c.id))
+    visibleList.length > 0 && selectedInView === visibleList.length
+  const someVisibleSelected = selectedInView > 0 && !allVisibleSelected
 
   function toggleSort(key: SortKey): void {
     if (sortKey === key) {
@@ -125,25 +135,24 @@ export const CategoryTableCard = ({ flatRows }: CategoryTableCardProps) => {
 
   return (
     <>
-      <Card className="lg:col-span-2 border border-slate-400 rounded-xl px-4 py-8">
-        <CardHeader className="flex-row items-center space-y-0 border-b">
-          <div className="relative w-full max-w-xs">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <Card className="gap-0 overflow-hidden py-0 lg:col-span-2">
+        {/* Barre d'outils : recherche + actions groupées */}
+        <div className="flex flex-wrap items-center gap-2 border-b p-3">
+          <div className="relative min-w-52 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Rechercher des catégories…"
-              className="border border-slate-300 py-4 pl-9"
+              className={`h-9 pl-9 ${INPUT}`}
             />
           </div>
-        </CardHeader>
 
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-6 py-2">
           <Select
             value={bulkAction}
             onValueChange={(value) => setBulkAction(value as BulkAction)}
           >
-            <SelectTrigger className="w-44 border border-slate-300">
+            <SelectTrigger className={`h-9 w-40 ${INPUT}`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -152,99 +161,108 @@ export const CategoryTableCard = ({ flatRows }: CategoryTableCardProps) => {
             </SelectContent>
           </Select>
           <Button
+            type="button"
             variant="outline"
-            size="sm"
+            className={`h-9 ${
+              bulkAction === "supprimer" && selectedIds.size > 0
+                ? BTN_DESTRUCTIVE
+                : BTN_OUTLINE
+            }`}
             onClick={handleApplyBulk}
             disabled={selectedIds.size === 0}
           >
             Appliquer
+            {selectedIds.size > 0 && ` (${selectedIds.size})`}
           </Button>
-          {selectedIds.size > 0 && (
-            <span className="text-xs text-slate-500">
-              {selectedIds.size} sélectionné(s)
-            </span>
-          )}
         </div>
 
-        <CardContent className="max-h-[40vh] overflow-y-auto overflow-x-auto p-0">
+        <div className="max-h-[60vh] overflow-auto">
           <Table>
-            <TableHeader className="sticky top-0 z-10 bg-white">
+            <TableHeader className="sticky top-0 z-10 bg-muted">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-10 pl-6">
+                <TableHead className="w-12 pl-4">
                   <Checkbox
-                    className="border border-gray-400"
-                    checked={allVisibleSelected}
+                    className="border-foreground/40 shadow-xs"
+                    checked={
+                      allVisibleSelected
+                        ? true
+                        : someVisibleSelected
+                          ? "indeterminate"
+                          : false
+                    }
                     onCheckedChange={toggleSelectAll}
                     aria-label="Tout sélectionner"
                   />
                 </TableHead>
-                <TableHead></TableHead>
                 <TableHead>
                   <button
-                    className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900"
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
                     onClick={() => toggleSort("name")}
                   >
-                    Nom <ArrowUpDown className="h-3.5 w-3.5" />
+                    Nom <ArrowUpDown className="size-3.5" />
                   </button>
                 </TableHead>
                 <TableHead className="hidden md:table-cell">
                   Description
                 </TableHead>
-                <TableHead className="hidden sm:table-cell">Slug</TableHead>
+                <TableHead className="hidden pr-4 sm:table-cell">Slug</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visibleList.map((c) => (
-                <TableRow key={c.id} className="group">
-                  <TableCell className="pl-6">
+                <TableRow
+                  key={c.id}
+                  data-state={selectedIds.has(c.id) ? "selected" : undefined}
+                >
+                  <TableCell className="pl-4">
                     <Checkbox
-                      className="border border-gray-400"
+                      className="border-foreground/40 shadow-xs"
                       checked={selectedIds.has(c.id)}
                       onCheckedChange={() => toggleSelectOne(c.id)}
                       aria-label={`Sélectionner ${c.name}`}
                     />
                   </TableCell>
-                  <TableCell></TableCell>
                   <TableCell>
                     <div
                       className="flex items-center gap-2"
                       style={{ paddingLeft: (c.depth || 0) * 20 }}
                     >
                       <span
-                        className="h-2 w-2 shrink-0 rounded-full"
+                        className="size-2.5 shrink-0 rounded-full ring-1 ring-border"
                         style={{ backgroundColor: c.color }}
                       />
-                      <a
-                        href="#"
-                        className="font-medium text-cyan-700 hover:text-cyan-800 hover:underline"
-                      >
-                        {c.name}
-                      </a>
+                      <span className="font-medium">{c.name}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden max-w-xs truncate text-sm text-slate-500 md:table-cell">
+                  <TableCell className="hidden max-w-xs truncate text-sm text-muted-foreground md:table-cell">
                     {c.description}
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell">
-                    <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
+                  <TableCell className="hidden pr-4 sm:table-cell">
+                    <code className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                       {c.slug}
                     </code>
                   </TableCell>
                 </TableRow>
               ))}
               {visibleList.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={5}
-                    className="py-12 text-center text-sm text-slate-400"
-                  >
-                    Aucune catégorie ne correspond à votre recherche.
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={4}>
+                    <div className="flex flex-col items-center gap-2 py-12 text-center">
+                      <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                        <SearchX className="size-5" />
+                      </div>
+                      <p className="text-sm font-medium">Aucune catégorie</p>
+                      <p className="text-sm text-muted-foreground">
+                        Aucune catégorie ne correspond à votre recherche.
+                      </p>
+                    </div>
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-        </CardContent>
+        </div>
       </Card>
 
       {/* Dialog de confirmation de suppression */}
@@ -254,19 +272,18 @@ export const CategoryTableCard = ({ flatRows }: CategoryTableCardProps) => {
             <AlertDialogTitle>Confirmer la suppression</AlertDialogTitle>
             <AlertDialogDescription>
               Vous allez supprimer{" "}
-              <strong>{selectedIds.size} catégorie(s)</strong>. Cette action
-              est irréversible et supprimera également toutes les
-              sous-catégories associées.
+              <strong className="text-foreground">
+                {selectedIds.size} catégorie{selectedIds.size > 1 ? "s" : ""}
+              </strong>
+              . Cette action est irréversible et supprimera également toutes
+              les sous-catégories associées.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-8 w-[30%] border-b-4 border-slate-900 bg-slate-200 hover:bg-slate-300 active:border-none">
+            <AlertDialogCancel className={BTN_OUTLINE}>
               Annuler
             </AlertDialogCancel>
-            <AlertDialogAction
-              className="h-8 w-[30%] border-b-4 border-red-400 bg-rose-100 text-red-800 hover:bg-rose-200 hover:text-red-800 active:border-none"
-              onClick={executeDelete}
-            >
+            <AlertDialogAction className={BTN_DESTRUCTIVE} onClick={executeDelete}>
               Supprimer
             </AlertDialogAction>
           </AlertDialogFooter>

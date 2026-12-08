@@ -28,6 +28,11 @@ import { toast } from "sonner"
 
 import type { TexteFormValues } from "./types/types"
 import { useAddTexteStore } from "./store/useAddTexteStore"
+import {
+  BTN_PRIMARY,
+  BTN_OUTLINE,
+  BTN_DESTRUCTIVE,
+} from "./helper/ui-helpers"
 
 import { TitreClassificationSection } from "./titre-classification-section"
 import { DocumentSection } from "./document-section"
@@ -182,7 +187,12 @@ export const AddTexteSection = () => {
       dateMiseEnVigueur: existingTexte.date_mise_en_vigueur
         ? String(existingTexte.date_mise_en_vigueur).slice(0, 10)
         : "",
-      signataires: existingTexte.signataires?.length ? existingTexte.signataires.map(s => ({ nom: s.nom ?? "", titre: s.titre ?? "" })) : [{ nom: "", titre: "" }],
+      signataires: existingTexte.signataires?.length ? existingTexte.signataires.map(
+            (s: { nom?: string | null; titre?: string | null }) => ({
+              nom: s.nom ?? "",
+              titre: s.titre ?? "",
+            })
+          ) : [{ nom: "", titre: "" }],
       motsCles: existingTexte.mots_cles ?? "",
     })
 
@@ -622,7 +632,7 @@ export const AddTexteSection = () => {
 
   if (isEditMode && isLoadingTexte) {
     return (
-      <div className="flex h-[90vh] w-full items-center justify-center bg-slate-50 text-sm font-medium text-slate-400">
+      <div className="flex h-[90vh] w-full items-center justify-center bg-background text-sm font-medium text-muted-foreground">
         Chargement du texte à modifier…
       </div>
     )
@@ -630,7 +640,7 @@ export const AddTexteSection = () => {
 
   if (isEditMode && errorTexte) {
     return (
-      <div className="flex h-[90vh] w-full items-center justify-center bg-slate-50 text-sm font-semibold text-slate-500">
+      <div className="flex h-[90vh] w-full items-center justify-center bg-background text-sm font-semibold text-destructive">
         Impossible de charger ce texte.
       </div>
     )
@@ -642,16 +652,16 @@ export const AddTexteSection = () => {
         {/* ── En-tête ── */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-700 text-white shadow-sm">
+            <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
               <FileText className="h-5 w-5" />
             </span>
             <div>
-              <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+              <h1 className="text-xl font-semibold tracking-tight">
                 {isEditMode
                   ? "Modifier le texte juridique"
                   : "Nouveau texte juridique"}
               </h1>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-muted-foreground">
                 {isEditMode
                   ? "Modifiez et reclassifiez ce texte douanier"
                   : "Rédigez et classifiez un texte douanier"}
@@ -664,7 +674,7 @@ export const AddTexteSection = () => {
                 type="button"
                 onClick={onSubmit}
                 disabled={isSaving || (isEditMode && documentsLoading)}
-                className="gap-1 border border-b-4 border-foreground/20 bg-background px-2 text-foreground hover:bg-muted"
+                className={`gap-1.5 ${BTN_PRIMARY}`}
               >
                 <Send className="h-4 w-4" />
                 {isEditMode
@@ -679,7 +689,7 @@ export const AddTexteSection = () => {
               </Button>
             </div>
             {(submitError || errors.titre) && (
-              <p className="text-xs text-red-500">
+              <p className="text-xs text-destructive">
                 {submitError ?? "Le titre est obligatoire."}
               </p>
             )}
@@ -735,10 +745,12 @@ export const AddTexteSection = () => {
               définitivement.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="gap-10">
-            <AlertDialogCancel disabled={isSaving}>Annuler</AlertDialogCancel>
-            <Button onClick={confirmSave} disabled={isSaving}
-            className="h-8 w-[30%] rounded-xl border-b-4 border-slate-900 bg-slate-200 text-black hover:bg-slate-300 hover:text-black active:border-none"
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSaving} className={BTN_OUTLINE}>Annuler</AlertDialogCancel>
+            <Button
+              onClick={confirmSave}
+              disabled={isSaving}
+              className={BTN_PRIMARY}
             >
               {isSaving ? "Enregistrement…" : "Confirmer"}
             </Button>
@@ -761,15 +773,15 @@ export const AddTexteSection = () => {
               maintenant, elles seront perdues.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="gap-10">
+          <AlertDialogFooter>
             <AlertDialogCancel
               onClick={cancelLeave}
-              className="h-8 border-b-4 border-slate-900 bg-slate-200 hover:bg-slate-300 active:border-none"
+              className={BTN_OUTLINE}
             >
               Annuler
             </AlertDialogCancel>
             <AlertDialogAction
-              className="h-8 w-[30%] border-b-4 border-red-400 bg-rose-100 text-red-800 hover:bg-rose-200 hover:text-red-800 active:border-none"
+              className={BTN_DESTRUCTIVE}
               onClick={confirmLeave}
             >
               Quitter

@@ -1,0 +1,74 @@
+/* @name Coucher de soleil */
+/* Thème « Coucher de soleil » — mêmes variables que :root / .dark de index.css.
+   Seules les valeurs de couleur changent. */
+
+:root {
+  --background: oklch(0.97 0.008 45);
+  --foreground: oklch(0.1448 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.1448 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.1448 0 0);
+  --primary: oklch(0.52 0.15 45);
+  --primary-foreground: oklch(0.97 0.006 45);
+  --secondary: oklch(0.94 0.012 45);
+  --secondary-foreground: oklch(0.25 0.06 45);
+  --muted: oklch(0.955 0.005 45);
+  --muted-foreground: oklch(0.5 0.015 45);
+  --accent: oklch(0.94 0.02 45);
+  --accent-foreground: oklch(0.25 0.08 45);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.86 0.008 45);
+  --input: oklch(0.7 0.012 45);
+  --ring: oklch(0.5 0.135 45);
+  --chart-1: oklch(0.5 0.16 45);
+  --chart-2: oklch(0.75 0.13 105);
+  --chart-3: oklch(0.63 0.2 165);
+  --chart-4: oklch(0.5 0.12 245);
+  --chart-5: oklch(0.66 0.12 305);
+  --sidebar: oklch(0.2244 0.0722 45);
+  --sidebar-foreground: oklch(0.97 0.009 45);
+  --sidebar-primary: oklch(0.52 0.15 45);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.52 0.15 45);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: oklch(0.8699 0 0);
+  --sidebar-ring: oklch(0.52 0.15 45);
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: oklch(0.17 0.008 45);
+  --foreground: oklch(0.9851 0 0);
+  --card: oklch(0.21 0.008 45);
+  --card-foreground: oklch(0.9851 0 0);
+  --popover: oklch(0.24 0.008 45);
+  --popover-foreground: oklch(0.9851 0 0);
+  --primary: oklch(0.74 0.12 45);
+  --primary-foreground: oklch(0.1448 0 0);
+  --secondary: oklch(0.27 0.01 45);
+  --secondary-foreground: oklch(0.9851 0 0);
+  --muted: oklch(0.27 0.01 45);
+  --muted-foreground: oklch(0.709 0.01 45);
+  --accent: oklch(0.3 0.015 45);
+  --accent-foreground: oklch(0.9851 0 0);
+  --destructive: oklch(0.65 0.19 22);
+  --destructive-foreground: oklch(0.9851 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 28%);
+  --ring: oklch(0.74 0.12 45);
+  --chart-1: oklch(0.74 0.12 45);
+  --chart-2: oklch(0.55 0.18 105);
+  --chart-3: oklch(0.6 0.12 165);
+  --chart-4: oklch(0.65 0.12 245);
+  --chart-5: oklch(0.7 0.1 305);
+  --sidebar: oklch(0.21 0.012 45);
+  --sidebar-foreground: oklch(0.9851 0 0);
+  --sidebar-primary: oklch(0.74 0.12 45);
+  --sidebar-primary-foreground: oklch(0.1448 0 0);
+  --sidebar-accent: oklch(0.27 0.012 45);
+  --sidebar-accent-foreground: oklch(0.9851 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.74 0.12 45);
+}

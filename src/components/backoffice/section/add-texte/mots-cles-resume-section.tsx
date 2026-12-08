@@ -9,7 +9,7 @@ import { AlignLeft, Sparkles } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 
-import { SectionCard, FieldLabel } from "./helper/ui-helpers"
+import { SectionCard, FieldLabel, INPUT, BTN_OUTLINE } from "./helper/ui-helpers"
 import {
   LexicalDocEditor,
   type LexicalDocEditorHandle,
@@ -151,7 +151,7 @@ export function MotsClesResumeSection({
             type="button"
             size="sm"
             variant="outline"
-            className="gap-1.5 border-cyan-700/40 text-cyan-800 hover:bg-cyan-50"
+            className={`gap-1.5 ${BTN_OUTLINE}`}
             onClick={() => generateAllSuggestions()}
             disabled={isGenerating}
           >
@@ -161,7 +161,7 @@ export function MotsClesResumeSection({
         </div>
       )}
       {(combined.summaryStatus === "error" || combined.keywordsStatus === "error") && (
-        <p className="text-right text-xs text-red-600">
+        <p className="text-right text-xs text-destructive">
           Échec de la génération du résumé et des mots-clés
           {combined.error ? ` (${combined.error})` : ""}.
         </p>
@@ -194,9 +194,9 @@ export function MotsClesResumeSection({
             value={motsClesValue}
             placeholder="Saisissez des mots-clés séparés par des virgules…"
             rows={3}
-            className="resize-none border-slate-200 focus-visible:border-cyan-700 focus-visible:ring-cyan-700/30"
+            className={`resize-none ${INPUT}`}
           />
-          <p className="mt-1.5 text-xs text-slate-400">
+          <p className="mt-1.5 text-xs text-muted-foreground">
             Ces mots-clés améliorent la recherche dans le registre.
           </p>
         </div>

@@ -77,6 +77,14 @@ import {
 } from "./lexical-table-controls"
 import { INSERT_IMAGE_COMMAND } from "./lexical-image"
 
+// Classes partagées (tokens shadcn) — identiques à la page "Statut de texte".
+const INPUT =
+  "border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+const BTN_PRIMARY =
+  "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+const BTN_OUTLINE =
+  "border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground"
+
 // Valeurs de départ utilisées quand une cellule/ligne n'a pas encore de
 // largeur/hauteur explicite (comportement "auto" d'origine).
 const DEFAULT_TABLE_COLUMN_WIDTH = 120
@@ -106,10 +114,10 @@ function ToolbarButton({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={[
-        "flex h-7 w-7 items-center justify-center rounded transition-colors",
+        "flex size-7 items-center justify-center rounded-md transition-colors",
         active
-          ? "text-foreground bg-cyan-700"
-          : "text-foreground/70 hover:bg-cyan-700 hover:text-foreground",
+          ? "bg-primary text-primary-foreground"
+          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
       ].join(" ")}
     >
       {icon}
@@ -420,7 +428,7 @@ function LexicalToolbar() {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 bg-slate-50 px-2 py-1.5">
+    <div className="flex flex-wrap items-center gap-0.5 border-b bg-muted/50 px-2 py-1.5">
       <ToolbarButton
         active={isBold}
         onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold")}
@@ -439,7 +447,7 @@ function LexicalToolbar() {
         icon={<Strikethrough className="h-3.5 w-3.5" />}
         title="Barré"
       />
-      <div className="mx-1 h-5 w-px bg-slate-200" />
+      <div className="mx-1 h-5 w-px bg-border" />
       <ToolbarButton
         active={blockType === "h2"}
         onClick={() => setBlock("h2")}
@@ -452,7 +460,7 @@ function LexicalToolbar() {
         icon={<Heading3 className="h-3.5 w-3.5" />}
         title="Titre 3"
       />
-      <div className="mx-1 h-5 w-px bg-slate-200" />
+      <div className="mx-1 h-5 w-px bg-border" />
       <ToolbarButton
         active={blockType === "bullet"}
         onClick={() => setBlock("bullet")}
@@ -471,7 +479,7 @@ function LexicalToolbar() {
         icon={<Quote className="h-3.5 w-3.5" />}
         title="Citation"
       />
-      <div className="mx-1 h-5 w-px bg-slate-200" />
+      <div className="mx-1 h-5 w-px bg-border" />
       <ToolbarButton
         active={align === "left"}
         onClick={() => setAlignment("left")}
@@ -490,7 +498,7 @@ function LexicalToolbar() {
         icon={<AlignRight className="h-3.5 w-3.5" />}
         title="Aligner à droite"
       />
-      <div className="mx-1 h-5 w-px bg-slate-200" />
+      <div className="mx-1 h-5 w-px bg-border" />
       <div className="flex items-center gap-1 px-1" title="Taille de police">
         <Input
           type="number"
@@ -502,11 +510,11 @@ function LexicalToolbar() {
             if (!value) return
             applyFontSize(value)
           }}
-          className="h-7 w-16 border-slate-200 px-2 text-xs"
+          className={`h-7 w-16 px-2 text-xs ${INPUT}`}
         />
-        <span className="text-xs text-slate-400">px</span>
+        <span className="text-xs text-muted-foreground">px</span>
       </div>
-      <div className="mx-1 h-5 w-px bg-slate-200" />
+      <div className="mx-1 h-5 w-px bg-border" />
       {/* ── Système de layout Lexical : insertion de colonnes ── */}
       <ToolbarButton
         active={false}
@@ -547,24 +555,24 @@ function LexicalToolbar() {
             <button
               type="button"
               onClick={() => insertLayout(2)}
-              className="flex flex-col items-center gap-2 rounded-lg border border-slate-200 p-4 transition-colors hover:border-cyan-700 hover:bg-cyan-50/50"
+              className="flex flex-col items-center gap-2 rounded-lg border p-4 transition-colors hover:border-primary hover:bg-accent"
             >
-              <Columns2 className="h-6 w-6 text-cyan-700" />
-              <span className="text-sm font-medium text-slate-700">2 colonnes</span>
+              <Columns2 className="h-6 w-6 text-primary" />
+              <span className="text-sm font-medium text-foreground">2 colonnes</span>
             </button>
             <button
               type="button"
               onClick={() => insertLayout(3)}
-              className="flex flex-col items-center gap-2 rounded-lg border border-slate-200 p-4 transition-colors hover:border-cyan-700 hover:bg-cyan-50/50"
+              className="flex flex-col items-center gap-2 rounded-lg border p-4 transition-colors hover:border-primary hover:bg-accent"
             >
-              <Columns3 className="h-6 w-6 text-cyan-700" />
-              <span className="text-sm font-medium text-slate-700">3 colonnes</span>
+              <Columns3 className="h-6 w-6 text-primary" />
+              <span className="text-sm font-medium text-foreground">3 colonnes</span>
             </button>
           </div>
 
-          <div className="flex items-end gap-2 rounded-lg border border-slate-200 p-3">
+          <div className="flex items-end gap-2 rounded-lg border p-3">
             <div className="flex-1">
-              <Label htmlFor="custom-columns" className="text-xs text-slate-500">
+              <Label htmlFor="custom-columns" className="text-xs text-muted-foreground">
                 Nombre de colonnes personnalisé
               </Label>
               <Input
@@ -574,20 +582,20 @@ function LexicalToolbar() {
                 max={6}
                 value={customColumnCount}
                 onChange={(e) => setCustomColumnCount(Number(e.target.value) || 2)}
-                className="mt-1 h-8 border-slate-200 text-sm"
+                className={`mt-1 h-8 text-sm ${INPUT}`}
               />
             </div>
             <Button
               type="button"
               onClick={() => insertLayout(customColumnCount)}
-              className="h-8 bg-cyan-700 text-white hover:bg-cyan-800"
+              className={`h-8 ${BTN_PRIMARY}`}
             >
               Créer
             </Button>
           </div>
 
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel className={BTN_OUTLINE}>Annuler</AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -604,7 +612,7 @@ function LexicalToolbar() {
 
           <div className="grid grid-cols-2 gap-3 py-2">
             <div>
-              <Label htmlFor="table-row-count" className="text-xs text-slate-500">
+              <Label htmlFor="table-row-count" className="text-xs text-muted-foreground">
                 Lignes
               </Label>
               <Input
@@ -614,11 +622,11 @@ function LexicalToolbar() {
                 max={20}
                 value={tableRowCount}
                 onChange={(e) => setTableRowCount(Number(e.target.value) || 1)}
-                className="mt-1 h-8 border-slate-200 text-sm"
+                className={`mt-1 h-8 text-sm ${INPUT}`}
               />
             </div>
             <div>
-              <Label htmlFor="table-column-count" className="text-xs text-slate-500">
+              <Label htmlFor="table-column-count" className="text-xs text-muted-foreground">
                 Colonnes
               </Label>
               <Input
@@ -628,17 +636,17 @@ function LexicalToolbar() {
                 max={20}
                 value={tableColumnCount}
                 onChange={(e) => setTableColumnCount(Number(e.target.value) || 1)}
-                className="mt-1 h-8 border-slate-200 text-sm"
+                className={`mt-1 h-8 text-sm ${INPUT}`}
               />
             </div>
           </div>
 
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel className={BTN_OUTLINE}>Annuler</AlertDialogCancel>
             <Button
               type="button"
               onClick={insertTable}
-              className="h-8 bg-cyan-700 text-white hover:bg-cyan-800"
+              className={`h-8 ${BTN_PRIMARY}`}
             >
               Créer
             </Button>
@@ -646,7 +654,7 @@ function LexicalToolbar() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="mx-1 h-5 w-px bg-slate-200" />
+      <div className="mx-1 h-5 w-px bg-border" />
       <ToolbarButton
         active={false}
         onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}
@@ -664,27 +672,27 @@ function LexicalToolbar() {
           dans une mise en page (colonnes). Permet d'agrandir/rétrécir
           chaque colonne et de changer sa couleur de fond. ── */}
       {activeContainerKey && columnFr.length > 0 && (
-        <div className="mt-1.5 flex w-full flex-wrap items-center gap-2 rounded-md border border-cyan-100 bg-cyan-50/60 px-2 py-1.5">
-          <span className="text-[11px] font-medium text-cyan-800">Colonnes :</span>
+        <div className="mt-1.5 flex w-full flex-wrap items-center gap-2 rounded-md border bg-muted/50 px-2 py-1.5">
+          <span className="text-[11px] font-medium text-foreground">Colonnes :</span>
           {columnFr.map((fr, i) => (
             <div
               key={i}
               className={[
-                "flex items-center gap-1 rounded border bg-white px-1.5 py-0.5",
-                i === activeItemIndex ? "border-cyan-600" : "border-slate-200",
+                "flex items-center gap-1 rounded border bg-card px-1.5 py-0.5",
+                i === activeItemIndex ? "border-primary" : "border-border",
               ].join(" ")}
             >
-              <span className="text-[11px] text-slate-500">C{i + 1}</span>
+              <span className="text-[11px] text-muted-foreground">C{i + 1}</span>
               <button
                 type="button"
                 title="Rétrécir cette colonne"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => resizeColumn(i, -0.2)}
-                className="flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100"
+                className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent"
               >
                 −
               </button>
-              <span className="w-8 text-center text-[11px] tabular-nums text-slate-600">
+              <span className="w-8 text-center text-[11px] tabular-nums text-foreground">
                 {fr.toFixed(1)}fr
               </span>
               <button
@@ -692,22 +700,22 @@ function LexicalToolbar() {
                 title="Agrandir cette colonne"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => resizeColumn(i, 0.2)}
-                className="flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100"
+                className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent"
               >
                 +
               </button>
             </div>
           ))}
 
-          <div className="mx-1 h-4 w-px bg-cyan-200" />
+          <div className="mx-1 h-4 w-px bg-border" />
 
           <label
             title="Couleur de fond de la colonne sélectionnée"
-            className="flex cursor-pointer items-center gap-1.5 rounded border border-slate-200 bg-white px-1.5 py-0.5"
+            className="flex cursor-pointer items-center gap-1.5 rounded border bg-card px-1.5 py-0.5"
           >
-            <span className="text-[11px] text-slate-500">Fond C{activeItemIndex + 1}</span>
+            <span className="text-[11px] text-muted-foreground">Fond C{activeItemIndex + 1}</span>
             <span
-              className="h-3.5 w-3.5 rounded-full border border-slate-300"
+              className="h-3.5 w-3.5 rounded-full border border-border"
               style={{ backgroundColor: activeItemBg }}
             />
             <input
@@ -721,22 +729,22 @@ function LexicalToolbar() {
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setColumnBg("transparent")}
-            className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-500 hover:bg-slate-100"
+            className="rounded border bg-card px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent"
             title="Retirer la couleur de fond"
           >
             Aucune
           </button>
 
-          <div className="mx-1 h-4 w-px bg-cyan-200" />
+          <div className="mx-1 h-4 w-px bg-border" />
 
-          <div className="flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5">
-            <span className="text-[11px] text-slate-500">Hauteur C{activeItemIndex + 1}</span>
+          <div className="flex items-center gap-1 rounded border bg-card px-1.5 py-0.5">
+            <span className="text-[11px] text-muted-foreground">Hauteur C{activeItemIndex + 1}</span>
             <button
               type="button"
               title="Réduire la hauteur de cette colonne"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => resizeColumnHeight(-20)}
-              className="flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100"
+              className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent"
             >
               −
             </button>
@@ -767,15 +775,15 @@ function LexicalToolbar() {
                   })
                 }
               }}
-              className="h-5 w-14 rounded border border-slate-200 px-1 text-center text-[11px] tabular-nums text-slate-600 [appearance:textfield] focus:border-cyan-600 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="h-5 w-14 rounded border bg-background px-1 text-center text-[11px] tabular-nums text-foreground [appearance:textfield] focus:border-primary focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
-            <span className="text-[11px] text-slate-400">px</span>
+            <span className="text-[11px] text-muted-foreground">px</span>
             <button
               type="button"
               title="Augmenter la hauteur de cette colonne"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => resizeColumnHeight(20)}
-              className="flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100"
+              className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent"
             >
               +
             </button>
@@ -793,19 +801,19 @@ function LexicalToolbar() {
                     })
                   }
                 }}
-                className="ml-0.5 rounded px-1 text-[11px] text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="ml-0.5 rounded px-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 auto
               </button>
             )}
           </div>
 
-          <div className="mx-1 h-4 w-px bg-cyan-200" />
+          <div className="mx-1 h-4 w-px bg-border" />
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={removeActiveLayout}
-            className="ml-auto rounded border border-red-200 bg-white px-2 py-0.5 text-[11px] text-red-500 hover:bg-red-50"
+            className="ml-auto rounded border border-destructive/40 bg-card px-2 py-0.5 text-[11px] text-destructive hover:bg-destructive/10"
             title="Supprimer cette mise en page"
           >
             Supprimer la mise en page
@@ -818,11 +826,11 @@ function LexicalToolbar() {
           colonne courante et la hauteur de la ligne courante — même
           principe que le panneau de colonnes de layout ci-dessus. ── */}
       {activeTableKey && (
-        <div className="mt-1.5 flex w-full flex-wrap items-center gap-2 rounded-md border border-cyan-100 bg-cyan-50/60 px-2 py-1.5">
-          <span className="text-[11px] font-medium text-cyan-800">Tableau :</span>
+        <div className="mt-1.5 flex w-full flex-wrap items-center gap-2 rounded-md border bg-muted/50 px-2 py-1.5">
+          <span className="text-[11px] font-medium text-foreground">Tableau :</span>
 
-          <div className="flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5">
-            <span className="text-[11px] text-slate-500">
+          <div className="flex items-center gap-1 rounded border bg-card px-1.5 py-0.5">
+            <span className="text-[11px] text-muted-foreground">
               Largeur colonne {activeTableColumnIndex + 1}
             </span>
             <button
@@ -830,11 +838,11 @@ function LexicalToolbar() {
               title="Rétrécir cette colonne"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => resizeTableColumn(-20)}
-              className="flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100"
+              className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent"
             >
               −
             </button>
-            <span className="w-10 text-center text-[11px] tabular-nums text-slate-600">
+            <span className="w-10 text-center text-[11px] tabular-nums text-foreground">
               {activeTableColumnWidth ?? DEFAULT_TABLE_COLUMN_WIDTH}px
             </span>
             <button
@@ -842,24 +850,24 @@ function LexicalToolbar() {
               title="Agrandir cette colonne"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => resizeTableColumn(20)}
-              className="flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100"
+              className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent"
             >
               +
             </button>
           </div>
 
-          <div className="flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5">
-            <span className="text-[11px] text-slate-500">Hauteur ligne</span>
+          <div className="flex items-center gap-1 rounded border bg-card px-1.5 py-0.5">
+            <span className="text-[11px] text-muted-foreground">Hauteur ligne</span>
             <button
               type="button"
               title="Réduire la hauteur de cette ligne"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => resizeTableRow(-10)}
-              className="flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100"
+              className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent"
             >
               −
             </button>
-            <span className="w-10 text-center text-[11px] tabular-nums text-slate-600">
+            <span className="w-10 text-center text-[11px] tabular-nums text-foreground">
               {activeTableRowHeight ?? DEFAULT_TABLE_ROW_HEIGHT}px
             </span>
             <button
@@ -867,7 +875,7 @@ function LexicalToolbar() {
               title="Augmenter la hauteur de cette ligne"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => resizeTableRow(10)}
-              className="flex h-5 w-5 items-center justify-center rounded text-slate-500 hover:bg-slate-100"
+              className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-accent"
             >
               +
             </button>

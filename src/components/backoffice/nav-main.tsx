@@ -28,20 +28,22 @@ export function NavMain({
           {items.map((item) => {
             if (item.accessibility?.split(",")?.includes(role)) {
               return (
-                <Link
-                  to={item.url}
-                  key={item.url}
-                  className={`my-0.5 ${location.pathname == item.url ? "bg-sidebar-accent" : ""}`}
-                >
-                  <SidebarMenuItem>
-                    <SidebarMenuButton tooltip={item.title}>
+                <SidebarMenuItem key={item.url}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={location.pathname === item.url}
+                    tooltip={item.title}
+                    className="data-[active=true]:bg-primary data-[active=true]:font-medium data-[active=true]:text-primary-foreground"
+                  >
+                    <Link to={item.url}>
                       {item.icon}
                       <span>{item.title}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </Link>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
               )
             }
+            return null
           })}
         </SidebarMenu>
       </SidebarGroupContent>
