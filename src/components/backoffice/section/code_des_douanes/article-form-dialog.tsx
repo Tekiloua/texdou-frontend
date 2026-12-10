@@ -83,7 +83,7 @@ export const ArticleFormDialog = ({
                 {article ? "Modifier l'article" : "Ajouter un article"}
               </DialogTitle>
               <DialogDescription className="text-sm">
-                Renseignez le numéro, l'intitulé et le contenu de l'article.
+                Renseignez le numéro et le contenu de l'article. L'intitulé est facultatif.
               </DialogDescription>
             </div>
           </div>
@@ -160,10 +160,15 @@ export const ArticleFormDialog = ({
             </div>
 
             <div className="grid content-start gap-2">
-              <Label htmlFor="art-titre">Intitulé</Label>
+              <Label htmlFor="art-titre">
+                Intitulé{" "}
+                <span className="font-normal text-muted-foreground">
+                  (facultatif)
+                </span>
+              </Label>
               <Input
                 id="art-titre"
-                placeholder="Ex. Territoire douanier"
+                placeholder="Ex. Territoire douanier (facultatif)"
                 className={`h-10 ${INPUT}`}
                 aria-invalid={!!errors.titre}
                 {...form.register("titre")}

@@ -27,49 +27,55 @@ import {
   TypeOutline,
 } from "lucide-react"
 
+type Role = "normal" | "admin" | "expert"
+
+const ALL_ROLES: Role[] = ["normal", "admin", "expert"]
+const ADMIN_EXPERT: Role[] = ["admin", "expert"]
+const EXPERT_ONLY: Role[] = ["expert"]
+
 const data = {
   navMain: [
     {
       title: "Apercu",
       url: "/douane/backoffice/apercu",
       icon: <Eye />,
-      accessibility: "normal,admin,expert",
+      roles: ALL_ROLES,
     },
     {
       title: "Chatbot",
       url: "/douane/backoffice/chatbot",
       icon: <Bot />,
-      accessibility: "normal,admin,expert",
+      roles: ALL_ROLES,
     },
     {
       title: "Tous les textes",
       url: "/douane/backoffice/",
       icon: <SquaresFourIcon />,
-      accessibility: "normal,admin,expert",
+      roles: ALL_ROLES,
     },
     {
       title: "Ajouter",
       url: "/douane/backoffice/add-texte",
       icon: <PlusIcon />,
-      accessibility: "admin,expert",
+      roles: ADMIN_EXPERT,
     },
     {
       title: "Catégories de texte",
       url: "/douane/backoffice/add-categorie",
       icon: <FolderTree />,
-      accessibility: "admin,expert",
+      roles: ADMIN_EXPERT,
     },
     {
       title: "Statuts de texte",
       url: "/douane/backoffice/add-statut",
       icon: <Tags />,
-      accessibility: "admin,expert",
+      roles: ADMIN_EXPERT,
     },
     {
       title: "Thème de texte",
       url: "/douane/backoffice/add-theme",
       icon: <TypeOutline />,
-      accessibility: "admin,expert",
+      roles: ADMIN_EXPERT,
     },
     {
       title: "Utilisateurs",
@@ -77,31 +83,31 @@ const data = {
       icon: <UsersIcon />,
       // Route backend protégée par require_admin_or_expert (voir
       // user_route.py) : admin et expert y ont accès.
-      accessibility: "admin,expert",
+      roles: ADMIN_EXPERT,
     },
     {
       title: "Code des douanes",
       url: "/douane/backoffice/code-des-douanes",
       icon: <Scale />,
-      accessibility: "expert",
+      roles: EXPERT_ONLY,
     },
     {
       title: "Historiques",
       url: "/douane/backoffice/historiques",
       icon: <RotateCcwClock />,
-      accessibility: "admin,expert",
+      roles: ADMIN_EXPERT,
     },
     {
       title: "Consommations",
       url: "/douane/backoffice/consommations",
       icon: <Gauge />,
-      accessibility: "expert",
+      roles: EXPERT_ONLY,
     },
     {
       title: "BDD Véctorielle",
       url: "/douane/backoffice/bdd-vectorielle",
       icon: <Database />,
-      accessibility: "expert",
+      roles: EXPERT_ONLY,
     },
   ],
   navSecondary: [
@@ -109,7 +115,7 @@ const data = {
       title: "Paramètres",
       url: "#",
       icon: <GearIcon />,
-      accessibilty: "normal",
+      roles: ALL_ROLES,
     },
   ],
 }

@@ -53,8 +53,6 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  GearIcon,
-  UserCircleIcon,
   PaletteIcon,
   FilesIcon,
   ChatTextIcon,
@@ -75,11 +73,14 @@ import {
   MoonIcon,
   MonitorIcon,
   CheckIcon,
+  ShieldCheckIcon,
+  LockSimpleIcon,
 } from "@phosphor-icons/react"
 import { cn } from "@/lib/utils"
 import { useTheme } from "@/components/theme-provider"
 import { COLOR_THEMES, type ThemePreview } from "@/lib/color-themes"
 import { useColorThemeStore } from "@/store/color-theme-store"
+import { useAuthStore } from "@/store/useAuthStore"
 import {
   fetchDocuments,
   fetchOrphanDocuments,
@@ -89,17 +90,23 @@ import {
   type DocumentType,
 } from "@/api/api"
 
+// ─── Contrôle d'accès par rôle ──────────────────────────────────────────────
+type Role = "normal" | "admin" | "expert"
+
+function hasAccess(role: string | undefined, allowed?: Role[]) {
+  return !!role && !!allowed?.includes(role as Role)
+}
+
 // ─── Sections affichées dans la sidebar du dialog ───────────────────────────
 // Volontairement réduit par rapport aux paramètres de Claude.ai : seules les
 // sections pertinentes pour ce projet sont gardées.
 // L'ordre du tableau = l'ordre dans la sidebar.
 type SettingsSectionId =
-  | "general"
-  | "compte"
   | "apparence"
   | "documents"
   | "prompt"
   | "env"
+  | "acces"
 
 const SETTINGS_SECTIONS: {
   id: SettingsSectionId
@@ -108,23 +115,14 @@ const SETTINGS_SECTIONS: {
   title?: string
   description: string
   icon: React.ReactNode
+  /** Rôles autorisés à voir cette section. */
+  roles: Role[]
 }[] = [
-  {
-    id: "general",
-    label: "Général",
-    description: "Paramètres généraux de l'application.",
-    icon: <GearIcon className="size-4" />,
-  },
-  {
-    id: "compte",
-    label: "Compte",
-    description: "Informations liées à votre compte utilisateur.",
-    icon: <UserCircleIcon className="size-4" />,
-  },
   {
     id: "apparence",
     label: "Apparence",
     description: "Choisissez le mode et les couleurs de l'application.",
+    roles: ["normal", "admin", "expert"],
     icon: <PaletteIcon className="size-4" />,
   },
   {
@@ -132,6 +130,7 @@ const SETTINGS_SECTIONS: {
     label: "Documents",
     description:
       "Gérez les documents téléversés et leur inclusion dans le RAG.",
+    roles: ["admin", "expert"],
     icon: <FilesIcon className="size-4" />,
   },
   {
@@ -140,6 +139,7 @@ const SETTINGS_SECTIONS: {
     title: "Prompt système du RAG",
     description:
       "Définit la façon dont l'assistant répond à partir de vos documents.",
+    roles: ["expert"],
     icon: <ChatTextIcon className="size-4" />,
   },
   {
@@ -147,7 +147,17 @@ const SETTINGS_SECTIONS: {
     label: "Environnement",
     title: "Variables d'environnement",
     description: "Configuration du backend (équivalent du fichier .env).",
+    roles: ["expert"],
     icon: <BracketsCurlyIcon className="size-4" />,
+  },
+  {
+    id: "acces",
+    label: "Accès",
+    title: "Gestion des accès",
+    description:
+      "Définissez ce que chaque type d'utilisateur peut voir et utiliser.",
+    roles: ["expert"],
+    icon: <ShieldCheckIcon className="size-4" />,
   },
 ]
 
@@ -157,12 +167,22 @@ interface SettingsDialogProps {
 }
 
 export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
+  const { user } = useAuthStore()
   const [activeSection, setActiveSection] =
-    React.useState<SettingsSectionId>("general")
+    React.useState<SettingsSectionId>("apparence")
 
+  // Sections visibles pour le rôle courant (ordre conservé).
+  const visibleSections = React.useMemo(
+    () => SETTINGS_SECTIONS.filter((s) => hasAccess(user?.role, s.roles)),
+    [user?.role]
+  )
+  const canSee = (id: SettingsSectionId) =>
+    visibleSections.some((s) => s.id === id)
+
+  // Si la section active n'est plus autorisée (changement de rôle,
+  // déconnexion…), on retombe sur la première section visible.
   const current =
-    SETTINGS_SECTIONS.find((s) => s.id === activeSection) ??
-    SETTINGS_SECTIONS[0]
+    visibleSections.find((s) => s.id === activeSection) ?? visibleSections[0]
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -185,17 +205,17 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
           <p className="hidden px-2 pb-2 pt-1 text-sm font-medium text-sidebar-foreground md:block">
             Paramètres
           </p>
-          {SETTINGS_SECTIONS.map((section) => (
+          {visibleSections.map((section) => (
             <Button
               key={section.id}
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => setActiveSection(section.id)}
-              aria-current={activeSection === section.id ? "page" : undefined}
+              aria-current={current?.id === section.id ? "page" : undefined}
               className={cn(
                 "shrink-0 cursor-pointer justify-start gap-2 whitespace-nowrap border",
-                activeSection === section.id
+                current?.id === section.id
                   ? "border-transparent bg-primary font-medium text-primary-foreground shadow-xs hover:bg-primary/90"
                   : "border-transparent text-sidebar-foreground/80 hover:border-border"
               )}
@@ -211,10 +231,10 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
           <header className="flex items-start justify-between gap-4 border-b px-4 py-3 sm:px-6 sm:py-4">
             <div className="min-w-0">
               <h2 className="truncate text-base font-semibold text-foreground">
-                {current.title ?? current.label}
+                {current?.title ?? current?.label ?? "Paramètres"}
               </h2>
               <p className="text-sm text-muted-foreground">
-                {current.description}
+                {current?.description ?? "Aucune section disponible."}
               </p>
             </div>
             <Button
@@ -232,24 +252,33 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
           {/* Toutes les sections restent montées (masquées si inactives) pour
               conserver les brouillons quand on change de section. */}
           <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-            <SectionPanel active={activeSection === "general"}>
-              <GeneralSection />
-            </SectionPanel>
-            <SectionPanel active={activeSection === "compte"}>
-              <CompteSection />
-            </SectionPanel>
-            <SectionPanel active={activeSection === "apparence"}>
-              <ApparenceSection />
-            </SectionPanel>
-            <SectionPanel active={activeSection === "documents"}>
-              <DocumentsSection />
-            </SectionPanel>
-            <SectionPanel active={activeSection === "prompt"}>
-              <PromptSection />
-            </SectionPanel>
-            <SectionPanel active={activeSection === "env"}>
-              <EnvSection />
-            </SectionPanel>
+            {/* Une section non autorisée n'est jamais montée : ses composants
+                (et leurs requêtes API) ne s'exécutent donc pas. */}
+            {canSee("apparence") && (
+              <SectionPanel active={current?.id === "apparence"}>
+                <ApparenceSection />
+              </SectionPanel>
+            )}
+            {canSee("documents") && (
+              <SectionPanel active={current?.id === "documents"}>
+                <DocumentsSection />
+              </SectionPanel>
+            )}
+            {canSee("prompt") && (
+              <SectionPanel active={current?.id === "prompt"}>
+                <PromptSection />
+              </SectionPanel>
+            )}
+            {canSee("env") && (
+              <SectionPanel active={current?.id === "env"}>
+                <EnvSection />
+              </SectionPanel>
+            )}
+            {canSee("acces") && (
+              <SectionPanel active={current?.id === "acces"}>
+                <AccesSection />
+              </SectionPanel>
+            )}
           </div>
         </div>
       </DialogContent>
@@ -302,26 +331,6 @@ function SectionPanel({
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
-}
-
-// ─── Sections simples ────────────────────────────────────────────────────────
-// Contenu volontairement minimal / à brancher sur les vraies données du
-// projet (utilisateur connecté, préférences, etc.).
-
-function GeneralSection() {
-  return (
-    <p className="text-sm text-muted-foreground">
-      Aucun paramètre général à configurer pour le moment.
-    </p>
-  )
-}
-
-function CompteSection() {
-  return (
-    <p className="text-sm text-muted-foreground">
-      Aucune information de compte à afficher pour le moment.
-    </p>
-  )
 }
 
 type ThemeMode = "light" | "dark" | "system"
@@ -943,45 +952,6 @@ const ENV_GROUPS: EnvGroup[] = [
     ],
   },
   {
-    id: "openrouter",
-    title: "OpenRouter",
-    description: "Clé d'API et modèles utilisés par le RAG.",
-    vars: [
-      {
-        key: "OPENROUTER_API_KEY",
-        description: "Clé d'API OpenRouter.",
-        value: "sk-or-v1-xxxxxxxxxxxxxxxxxxxxxxxx",
-        secret: true,
-      },
-      {
-        key: "OPENROUTER_MODEL",
-        description: "Modèle de génération des réponses.",
-        value: "deepseek/deepseek-v4-flash",
-      },
-      {
-        key: "OPENROUTER_EMBEDDING_MODEL",
-        description: "Modèle d'embeddings (indexation et recherche).",
-        value: "perplexity/pplx-embed-v1-4b",
-      },
-      {
-        key: "OPENROUTER_EMBEDDINGS_URL",
-        description: "Endpoint de l'API d'embeddings.",
-        value: "https://openrouter.ai/api/v1/embeddings",
-        kind: "url",
-      },
-      {
-        key: "OPENROUTER_CHUNKING_MODEL",
-        description: "Modèle de découpage des documents en chunks.",
-        value: "gemini-3.1-flash-lite",
-      },
-      {
-        key: "OPENROUTER_VISION_MODEL",
-        description: "Modèle de lecture des images et PDF scannés.",
-        value: "gemini-3.1-flash-lite",
-      },
-    ],
-  },
-  {
     id: "reseau",
     title: "Réseau",
     description: "À renseigner seulement derrière un proxy d'entreprise.",
@@ -1186,6 +1156,346 @@ function EnvVarRow({
   )
 }
 
+// ─── Modèles (OpenRouter / Ollama) ───────────────────────────────────────────
+// MAQUETTE : l'état reste local à ce composant. Rien n'est envoyé au backend
+// et le vrai modèle n'est pas modifié. Chaque modèle (génération, embeddings,
+// découpage, vision) choisit son propre fournisseur via un Select. Chaque
+// fournisseur garde sa configuration par modèle : basculer de l'un à l'autre
+// ne perd pas les saisies.
+// TODO API : charger/enregistrer cette config (fournisseur de chaque modèle,
+// clé, noms, URLs) via le backend, puis la brancher sur rag_openrouter.py.
+
+type LlmProvider = "openrouter" | "ollama"
+type LlmSlotId = "generation" | "embedding" | "chunking" | "vision"
+
+interface LlmSlotDef {
+  id: LlmSlotId
+  /** Suffixe de la variable : OPENROUTER_<suffix> / OLLAMA_<suffix>. */
+  suffix: string
+  description: string
+}
+
+interface LlmModelConfig {
+  name: string
+  url: string
+}
+
+interface LlmProviderMeta {
+  label: string
+  prefix: string
+  hasApiKey: boolean
+  hint: string
+}
+
+const LLM_SLOTS: LlmSlotDef[] = [
+  {
+    id: "generation",
+    suffix: "MODEL",
+    description: "Modèle de génération des réponses.",
+  },
+  {
+    id: "embedding",
+    suffix: "EMBEDDING_MODEL",
+    description: "Modèle d'embeddings (indexation et recherche).",
+  },
+  {
+    id: "chunking",
+    suffix: "CHUNKING_MODEL",
+    description: "Modèle de découpage des documents en chunks.",
+  },
+  {
+    id: "vision",
+    suffix: "VISION_MODEL",
+    description: "Modèle de lecture des images et PDF scannés.",
+  },
+]
+
+const LLM_PROVIDERS: Record<LlmProvider, LlmProviderMeta> = {
+  openrouter: {
+    label: "OpenRouter",
+    prefix: "OPENROUTER",
+    hasApiKey: true,
+    hint: "Les modèles sont appelés via l'API hébergée d'OpenRouter.",
+  },
+  ollama: {
+    label: "Ollama",
+    prefix: "OLLAMA",
+    hasApiKey: false,
+    hint: "Ollama tourne en local (ou sur votre serveur) : aucune clé d'API requise.",
+  },
+}
+
+const LLM_PROVIDER_IDS = Object.keys(LLM_PROVIDERS) as LlmProvider[]
+
+const INITIAL_OPENROUTER_API_KEY = "sk-or-v1-xxxxxxxxxxxxxxxxxxxxxxxx"
+
+/** Fournisseur choisi pour chaque modèle. */
+const INITIAL_SLOT_PROVIDERS: Record<LlmSlotId, LlmProvider> = {
+  generation: "openrouter",
+  embedding: "openrouter",
+  chunking: "openrouter",
+  vision: "openrouter",
+}
+
+/** Nom + URL de chaque modèle, mémorisés pour chaque fournisseur. */
+const INITIAL_LLM_MODELS: Record<
+  LlmProvider,
+  Record<LlmSlotId, LlmModelConfig>
+> = {
+  openrouter: {
+    generation: {
+      name: "deepseek/deepseek-v4-flash",
+      url: "https://openrouter.ai/api/v1/chat/completions",
+    },
+    embedding: {
+      name: "perplexity/pplx-embed-v1-4b",
+      url: "https://openrouter.ai/api/v1/embeddings",
+    },
+    chunking: {
+      name: "gemini-3.1-flash-lite",
+      url: "https://openrouter.ai/api/v1/chat/completions",
+    },
+    vision: {
+      name: "gemini-3.1-flash-lite",
+      url: "https://openrouter.ai/api/v1/chat/completions",
+    },
+  },
+  ollama: {
+    generation: {
+      name: "llama3.1:8b",
+      url: "http://localhost:11434/api/chat",
+    },
+    embedding: {
+      name: "nomic-embed-text",
+      url: "http://localhost:11434/api/embeddings",
+    },
+    chunking: {
+      name: "qwen2.5:7b",
+      url: "http://localhost:11434/api/chat",
+    },
+    vision: {
+      name: "llama3.2-vision",
+      url: "http://localhost:11434/api/chat",
+    },
+  },
+}
+
+function validateModelUrl(raw: string): string | null {
+  const value = raw.trim()
+  if (value === "") return "L'URL est obligatoire."
+  if (!/^https?:\/\/\S+$/i.test(value)) {
+    return "Doit commencer par http:// ou https://."
+  }
+  return null
+}
+
+function LlmProviderCard() {
+  const [slotProviders, setSlotProviders] = React.useState(
+    INITIAL_SLOT_PROVIDERS
+  )
+  const [models, setModels] = React.useState(INITIAL_LLM_MODELS)
+  const [apiKey, setApiKey] = React.useState(INITIAL_OPENROUTER_API_KEY)
+  const [showKey, setShowKey] = React.useState(false)
+
+  const usesOpenrouter = LLM_SLOTS.some(
+    (s) => slotProviders[s.id] === "openrouter"
+  )
+  const usesOllama = LLM_SLOTS.some((s) => slotProviders[s.id] === "ollama")
+
+  const updateSlotProvider = (slot: LlmSlotId, provider: LlmProvider) =>
+    setSlotProviders((prev) => ({ ...prev, [slot]: provider }))
+
+  const updateModel = (
+    provider: LlmProvider,
+    slot: LlmSlotId,
+    patch: Partial<LlmModelConfig>
+  ) =>
+    setModels((prev) => ({
+      ...prev,
+      [provider]: {
+        ...prev[provider],
+        [slot]: { ...prev[provider][slot], ...patch },
+      },
+    }))
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Modèles</CardTitle>
+        <CardDescription>
+          Pour chaque modèle du RAG, choisissez le fournisseur (OpenRouter ou
+          Ollama), puis renseignez son nom et son URL. Aperçu uniquement : rien
+          n'est encore enregistré.
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="space-y-1">
+        <div className="divide-y">
+          {/* ── Clé d'API : seulement si un modèle utilise OpenRouter ── */}
+          {usesOpenrouter && (
+            <div className="space-y-3 py-5">
+              <div className="min-w-0 space-y-1">
+                <Label
+                  htmlFor="llm-openrouter-apikey"
+                  className="break-all font-mono text-xs"
+                >
+                  {LLM_PROVIDERS.openrouter.prefix}_API_KEY
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Clé d'API {LLM_PROVIDERS.openrouter.label}.
+                </p>
+              </div>
+              <div className="relative min-w-0">
+                <Input
+                  id="llm-openrouter-apikey"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  type={showKey ? "text" : "password"}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={cn(FIELD_CLASS, "pr-10 font-mono")}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setShowKey((v) => !v)}
+                  aria-label={
+                    showKey
+                      ? "Masquer OPENROUTER_API_KEY"
+                      : "Afficher OPENROUTER_API_KEY"
+                  }
+                  title={showKey ? "Masquer la valeur" : "Afficher la valeur"}
+                  className="absolute right-1 top-1/2 size-7 -translate-y-1/2 cursor-pointer text-foreground/70 hover:text-foreground"
+                >
+                  {showKey ? (
+                    <EyeSlashIcon className="size-4" />
+                  ) : (
+                    <EyeIcon className="size-4" />
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {usesOllama && (
+            <p className="flex items-center gap-2 py-4 text-xs text-muted-foreground">
+              <InfoIcon className="size-4 shrink-0" />
+              {LLM_PROVIDERS.ollama.hint}
+            </p>
+          )}
+
+          {/* ── Un bloc par modèle : fournisseur + nom + URL ── */}
+          {LLM_SLOTS.map((slot) => {
+            const provider = slotProviders[slot.id]
+            const meta = LLM_PROVIDERS[provider]
+            const model = models[provider][slot.id]
+            const urlError = validateModelUrl(model.url)
+            const providerId = `llm-${slot.id}-provider`
+            const nameId = `llm-${provider}-${slot.id}-name`
+            const urlId = `llm-${provider}-${slot.id}-url`
+            return (
+              <div key={slot.id} className="space-y-4 py-5">
+                <div className="min-w-0 space-y-1">
+                  <p className="break-all font-mono text-xs font-medium">
+                    {meta.prefix}_{slot.suffix}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {slot.description}
+                  </p>
+                </div>
+
+                <div className="grid min-w-0 gap-x-4 gap-y-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label
+                      htmlFor={providerId}
+                      className="text-xs text-muted-foreground"
+                    >
+                      Fournisseur
+                    </Label>
+                    <Select
+                      value={provider}
+                      onValueChange={(v) =>
+                        updateSlotProvider(slot.id, v as LlmProvider)
+                      }
+                    >
+                      <SelectTrigger
+                        id={providerId}
+                        className={cn(FIELD_CLASS, "w-full cursor-pointer")}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {LLM_PROVIDER_IDS.map((id) => (
+                          <SelectItem key={id} value={id}>
+                            {LLM_PROVIDERS[id].label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="min-w-0 space-y-1.5">
+                    <Label
+                      htmlFor={nameId}
+                      className="text-xs text-muted-foreground"
+                    >
+                      Modèle
+                    </Label>
+                    <Input
+                      id={nameId}
+                      value={model.name}
+                      onChange={(e) =>
+                        updateModel(provider, slot.id, {
+                          name: e.target.value,
+                        })
+                      }
+                      autoComplete="off"
+                      spellCheck={false}
+                      className={cn(FIELD_CLASS, "font-mono")}
+                    />
+                  </div>
+
+                  <div className="min-w-0 space-y-1.5 sm:col-span-2">
+                    <Label
+                      htmlFor={urlId}
+                      className="text-xs text-muted-foreground"
+                    >
+                      URL
+                    </Label>
+                    <Input
+                      id={urlId}
+                      value={model.url}
+                      onChange={(e) =>
+                        updateModel(provider, slot.id, { url: e.target.value })
+                      }
+                      placeholder="https://…"
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={urlError ? true : undefined}
+                      aria-describedby={urlError ? `${urlId}-error` : undefined}
+                      className={cn(FIELD_CLASS, "font-mono")}
+                    />
+                    {urlError && (
+                      <p
+                        id={`${urlId}-error`}
+                        className="flex items-center gap-1 text-xs text-destructive"
+                      >
+                        <WarningCircleIcon className="size-3.5 shrink-0" />
+                        {urlError}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 function EnvSection() {
   const [saved, setSaved] = React.useState<Record<string, string>>(INITIAL_ENV_VALUES)
   const [values, setValues] = React.useState<Record<string, string>>(INITIAL_ENV_VALUES)
@@ -1250,27 +1560,31 @@ function EnvSection() {
       </Alert>
 
       {ENV_GROUPS.map((group) => (
-        <Card key={group.id}>
-          <CardHeader>
-            <CardTitle>{group.title}</CardTitle>
-            <CardDescription>{group.description}</CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y">
-            {group.vars.map((def) => (
-              <EnvVarRow
-                key={def.key}
-                def={def}
-                value={values[def.key] ?? ""}
-                savedValue={saved[def.key] ?? ""}
-                error={errors[def.key] ?? null}
-                revealed={revealed.has(def.key)}
-                onChange={(v) => setValue(def.key, v)}
-                onReset={() => resetOne(def.key)}
-                onToggleReveal={() => toggleReveal(def.key)}
-              />
-            ))}
-          </CardContent>
-        </Card>
+        <React.Fragment key={group.id}>
+          <Card>
+            <CardHeader>
+              <CardTitle>{group.title}</CardTitle>
+              <CardDescription>{group.description}</CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y">
+              {group.vars.map((def) => (
+                <EnvVarRow
+                  key={def.key}
+                  def={def}
+                  value={values[def.key] ?? ""}
+                  savedValue={saved[def.key] ?? ""}
+                  error={errors[def.key] ?? null}
+                  revealed={revealed.has(def.key)}
+                  onChange={(v) => setValue(def.key, v)}
+                  onReset={() => resetOne(def.key)}
+                  onToggleReveal={() => toggleReveal(def.key)}
+                />
+              ))}
+            </CardContent>
+          </Card>
+          {/* Modèles (OpenRouter / Ollama par modèle) juste après la sécurité */}
+          {group.id === "securite" && <LlmProviderCard />}
+        </React.Fragment>
       ))}
 
       {/* <StickyActionBar>
@@ -1312,6 +1626,341 @@ function EnvSection() {
           )}
         </div>
       </StickyActionBar> */}
+    </>
+  )
+}
+
+// ─── Accès ───────────────────────────────────────────────────────────────────
+// PROTOTYPE (design uniquement) : matrice « fonctionnalité × type
+// d'utilisateur ». Les modifications restent locales à ce composant : elles ne
+// sont pas encore branchées sur la sidebar, les routes ni les sections de ce
+// dialog.
+// TODO API : charger / enregistrer la matrice côté backend, puis l'utiliser
+// comme source unique pour la sidebar, les gardes de route et ce dialog.
+
+const ACCESS_ROLES: { id: Role; label: string; description: string }[] = [
+  {
+    id: "normal",
+    label: "Normal",
+    description: "Consultation des textes et chatbot.",
+  },
+  {
+    id: "admin",
+    label: "Admin",
+    description: "Gestion des textes, des référentiels et des utilisateurs.",
+  },
+  {
+    id: "expert",
+    label: "Expert",
+    description: "Accès complet, y compris la configuration technique.",
+  },
+]
+
+interface AccessItem {
+  id: string
+  label: string
+  description?: string
+  roles: Role[]
+  /** Ligne verrouillée : non modifiable (ex. la section Accès elle-même). */
+  fixed?: boolean
+}
+
+interface AccessGroup {
+  id: string
+  title: string
+  description: string
+  items: AccessItem[]
+}
+
+const ACCESS_GROUPS: AccessGroup[] = [
+  {
+    id: "pages",
+    title: "Pages du backoffice",
+    description: "Liens de la barre latérale et pages associées.",
+    items: [
+      { id: "page:apercu", label: "Aperçu", roles: ["normal", "admin", "expert"] },
+      { id: "page:chatbot", label: "Chatbot", roles: ["normal", "admin", "expert"] },
+      { id: "page:textes", label: "Tous les textes", roles: ["normal", "admin", "expert"] },
+      { id: "page:add-texte", label: "Ajouter un texte", roles: ["admin", "expert"] },
+      { id: "page:categories", label: "Catégories de texte", roles: ["admin", "expert"] },
+      { id: "page:statuts", label: "Statuts de texte", roles: ["admin", "expert"] },
+      { id: "page:themes", label: "Thèmes de texte", roles: ["admin", "expert"] },
+      { id: "page:users", label: "Utilisateurs", roles: ["admin", "expert"] },
+      { id: "page:code-douanes", label: "Code des douanes", roles: ["expert"] },
+      { id: "page:historiques", label: "Historiques", roles: ["admin", "expert"] },
+      { id: "page:consommations", label: "Consommations", roles: ["expert"] },
+      { id: "page:bdd-vectorielle", label: "BDD vectorielle", roles: ["expert"] },
+    ],
+  },
+  {
+    id: "parametres",
+    title: "Sections des paramètres",
+    description: "Sections visibles dans cette fenêtre de paramètres.",
+    // Dérivé de SETTINGS_SECTIONS pour rester cohérent avec le dialog.
+    items: SETTINGS_SECTIONS.map((s) => ({
+      id: `settings:${s.id}`,
+      label: s.title ?? s.label,
+      description: s.description,
+      roles: s.roles,
+      fixed: s.id === "acces",
+    })),
+  },
+]
+
+const ALL_ACCESS_ITEMS = ACCESS_GROUPS.flatMap((g) => g.items)
+
+const INITIAL_ACCESS: Record<string, Role[]> = Object.fromEntries(
+  ALL_ACCESS_ITEMS.map((item) => [item.id, item.roles])
+)
+
+function sameRoles(a: Role[] = [], b: Role[] = []): boolean {
+  return a.length === b.length && a.every((r) => b.includes(r))
+}
+
+function AccessSwitch({
+  checked,
+  disabled,
+  label,
+  title,
+  onChange,
+}: {
+  checked: boolean
+  disabled?: boolean
+  label: string
+  title?: string
+  onChange: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      title={title}
+      disabled={disabled}
+      onClick={onChange}
+      className={cn(
+        "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-solid transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        checked ? "border-primary bg-primary" : "border-foreground/30 bg-muted"
+      )}
+    >
+      <span
+        className={cn(
+          "pointer-events-none block size-3.5 rounded-full bg-background shadow transition-transform",
+          checked ? "translate-x-[18px]" : "translate-x-[2px]"
+        )}
+      />
+    </button>
+  )
+}
+
+function AccesSection() {
+  const [saved, setSaved] = React.useState<Record<string, Role[]>>(INITIAL_ACCESS)
+  const [matrix, setMatrix] = React.useState<Record<string, Role[]>>(INITIAL_ACCESS)
+  const [justSaved, setJustSaved] = React.useState(false)
+
+  const dirtyIds = new Set(
+    ALL_ACCESS_ITEMS.filter(
+      (item) => !sameRoles(matrix[item.id], saved[item.id])
+    ).map((item) => item.id)
+  )
+
+  const toggle = (itemId: string, role: Role) => {
+    setJustSaved(false)
+    setMatrix((prev) => {
+      const current = prev[itemId] ?? []
+      const next = current.includes(role)
+        ? current.filter((r) => r !== role)
+        : [...current, role]
+      return { ...prev, [itemId]: next }
+    })
+  }
+
+  const resetAll = () => {
+    setJustSaved(false)
+    setMatrix(saved)
+  }
+
+  // TODO API : envoyer uniquement les lignes modifiées (dirtyIds) au backend.
+  const handleSave = () => {
+    if (dirtyIds.size === 0) return
+    setSaved(matrix)
+    setJustSaved(true)
+  }
+
+  return (
+    <>
+      <Alert>
+        <InfoIcon />
+        <AlertTitle>Maquette — pas encore fonctionnel</AlertTitle>
+        <AlertDescription>
+          Cette matrice est un prototype : les changements ne sont pas encore
+          appliqués au reste de l'application. Le rôle Expert garde toujours
+          l'accès, pour éviter de se retrouver bloqué hors de la configuration.
+        </AlertDescription>
+      </Alert>
+
+      {/* ── Résumé par type d'utilisateur ── */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {ACCESS_ROLES.map((role) => {
+          const count = ALL_ACCESS_ITEMS.filter((item) =>
+            matrix[item.id]?.includes(role.id)
+          ).length
+          const total = ALL_ACCESS_ITEMS.length
+          return (
+            <Card key={role.id}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  {role.label}
+                  {role.id === "expert" && (
+                    <LockSimpleIcon
+                      className="size-3.5 text-muted-foreground"
+                      aria-label="Accès verrouillé"
+                    />
+                  )}
+                </CardTitle>
+                <CardDescription>{role.description}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div
+                  className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                  role="presentation"
+                >
+                  <div
+                    className="h-full rounded-full bg-primary transition-all"
+                    style={{ width: `${(count / total) * 100}%` }}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {count} accès sur {total}
+                </p>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+
+      {/* ── Matrices d'accès ── */}
+      {ACCESS_GROUPS.map((group) => (
+        <Card key={group.id}>
+          <CardHeader>
+            <CardTitle>{group.title}</CardTitle>
+            <CardDescription>{group.description}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableHead>Fonctionnalité</TableHead>
+                    {ACCESS_ROLES.map((role) => (
+                      <TableHead key={role.id} className="w-20 text-center">
+                        {role.label}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {group.items.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="whitespace-normal">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium">{item.label}</span>
+                          {dirtyIds.has(item.id) && (
+                            <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+                              Modifié
+                            </Badge>
+                          )}
+                          {item.fixed && (
+                            <LockSimpleIcon
+                              className="size-3.5 text-muted-foreground"
+                              aria-label="Ligne verrouillée"
+                            />
+                          )}
+                        </div>
+                        {item.description && (
+                          <p className="hidden text-xs text-muted-foreground sm:block">
+                            {item.description}
+                          </p>
+                        )}
+                      </TableCell>
+                      {ACCESS_ROLES.map((role) => {
+                        const isExpert = role.id === "expert"
+                        const locked = !!item.fixed || isExpert
+                        return (
+                          <TableCell key={role.id} className="text-center">
+                            <div className="flex justify-center">
+                              <AccessSwitch
+                                checked={
+                                  isExpert || !!matrix[item.id]?.includes(role.id)
+                                }
+                                disabled={locked}
+                                label={`${role.label} : accès à ${item.label}`}
+                                title={
+                                  isExpert
+                                    ? "L'expert conserve toujours l'accès"
+                                    : item.fixed
+                                      ? "Cette ligne ne peut pas être modifiée"
+                                      : undefined
+                                }
+                                onChange={() => toggle(item.id, role.id)}
+                              />
+                            </div>
+                          </TableCell>
+                        )
+                      })}
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+
+      {/* ── Actions ── */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          className="cursor-pointer"
+          onClick={handleSave}
+          disabled={dirtyIds.size === 0}
+        >
+          <FloppyDiskIcon className="size-4" />
+          Enregistrer
+        </Button>
+
+        {dirtyIds.size > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={OUTLINE_BUTTON_CLASS}
+            onClick={resetAll}
+          >
+            <ArrowCounterClockwiseIcon className="size-4" />
+            Tout annuler
+          </Button>
+        )}
+
+        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:ml-auto sm:w-auto">
+          {justSaved && dirtyIds.size === 0 && (
+            <span className="flex items-center gap-1 text-primary">
+              <CheckCircleIcon className="size-4" weight="fill" />
+              Accès enregistrés (maquette)
+            </span>
+          )}
+          {dirtyIds.size > 0 && (
+            <span className="font-medium text-foreground">
+              {dirtyIds.size} modification{dirtyIds.size > 1 ? "s" : ""} non
+              enregistrée{dirtyIds.size > 1 ? "s" : ""}
+            </span>
+          )}
+        </div>
+      </div>
     </>
   )
 }

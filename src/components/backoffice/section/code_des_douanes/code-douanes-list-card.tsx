@@ -39,6 +39,29 @@ const ICON_BTN_DANGER =
 
 const plural = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`
 
+/** Filtre l'arborescence selon la requête (déjà trim) ; requête vide = tout. */
+function filterTitres(titres: Titre[], query: string): Titre[] {
+  const q = query.toLowerCase()
+  if (!q) return titres
+  // Le titre d'un article est facultatif (null) : on ignore les valeurs vides
+  const has = (...vals: (string | null | undefined)[]) =>
+    vals.some((v) => !!v && v.toLowerCase().includes(q))
+
+  return titres
+    .map((t) => {
+      if (has(t.titre, t.numero)) return t
+      const chapitres = t.chapitres.flatMap((c) => {
+        if (has(c.titre, c.numero)) return [c]
+        const articles = c.articles.filter((a) =>
+          has(a.titre, a.numero, a.contenu)
+        )
+        return articles.length > 0 ? [{ ...c, articles }] : []
+      })
+      return { ...t, chapitres }
+    })
+    .filter((t) => has(t.titre, t.numero) || t.chapitres.length > 0)
+}
+
 /** Arborescence : Titres > Chapitres > Articles (dépliables), avec recherche */
 export const CodeDouanesListCard = ({
   titres,
@@ -52,6 +75,8 @@ export const CodeDouanesListCard = ({
   onEditArticle,
   onDeleteArticle,
 }: Props) => {
+  // `draft` = texte saisi ; `search` = recherche validée (bouton / Entrée)
+  const [draft, setDraft] = useState("")
   const [search, setSearch] = useState("")
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   // Article en cours d'indexation (dialog de simulation)
@@ -64,7 +89,6 @@ export const CodeDouanesListCard = ({
 
   // Articles dont le contenu est déplié (repliés par défaut)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const searching = search.trim() !== ""
 
   function toggleArticle(key: string) {
     setExpanded((prev) => {
@@ -75,26 +99,27 @@ export const CodeDouanesListCard = ({
     })
   }
 
-  const visible = useMemo<Titre[]>(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return titres
-    const has = (...vals: string[]) =>
-      vals.some((v) => v.toLowerCase().includes(q))
+  const visible = useMemo<Titre[]>(
+    () => filterTitres(titres, search),
+    [titres, search]
+  )
 
-    return titres
-      .map((t) => {
-        if (has(t.titre, t.numero)) return t
-        const chapitres = t.chapitres.flatMap((c) => {
-          if (has(c.titre, c.numero)) return [c]
-          const articles = c.articles.filter((a) =>
-            has(a.titre, a.numero, a.contenu)
+  // Valide la recherche : les résultats s'affichent dépliés, mais restent
+  // repliables / dépliables à la main (comme la liste normale).
+  function applySearch(raw: string) {
+    const q = raw.trim()
+    setSearch(q)
+    setCollapsed(new Set())
+    setExpanded(
+      q
+        ? new Set(
+            filterTitres(titres, q).flatMap((t) =>
+              t.chapitres.flatMap((c) => c.articles.map((a) => `a-${a.id}`))
+            )
           )
-          return articles.length > 0 ? [{ ...c, articles }] : []
-        })
-        return { ...t, chapitres }
-      })
-      .filter((t) => has(t.titre, t.numero) || t.chapitres.length > 0)
-  }, [titres, search])
+        : new Set()
+    )
+  }
 
   function toggle(key: string) {
     setCollapsed((prev) => {
@@ -109,15 +134,31 @@ export const CodeDouanesListCard = ({
     <Card className="gap-0 overflow-hidden py-0">
       {/* Barre d'outils */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
-        <div className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Rechercher un titre, un chapitre ou un article…"
-            className={`h-9 pl-9 ${INPUT}`}
-          />
-        </div>
+        <form
+          role="search"
+          className="flex w-full max-w-lg items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            applySearch(draft)
+          }}
+        >
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value)
+                // Champ vidé : on réaffiche directement la liste complète
+                if (e.target.value === "" && search !== "") applySearch("")
+              }}
+              placeholder="Rechercher un titre, un chapitre ou un article…"
+              className={`h-9 pl-9 ${INPUT}`}
+            />
+          </div>
+          <Button type="submit" className={BTN_PRIMARY}>
+            <Search /> Rechercher
+          </Button>
+        </form>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
@@ -142,7 +183,7 @@ export const CodeDouanesListCard = ({
       <CardContent className="max-h-[70vh] space-y-5 overflow-y-auto bg-muted/30 p-4">
         {visible.map((t) => {
           const tKey = `t-${t.id}`
-          const tOpen = !collapsed.has(tKey) || searching
+          const tOpen = !collapsed.has(tKey)
           return (
             <div
               key={t.id}
@@ -216,7 +257,7 @@ export const CodeDouanesListCard = ({
                   {/* ───── CHAPITRES (niveau intermédiaire) ───── */}
                   {t.chapitres.map((c) => {
                     const cKey = `c-${c.id}`
-                    const cOpen = !collapsed.has(cKey) || searching
+                    const cOpen = !collapsed.has(cKey)
                     return (
                       <div
                         key={c.id}
@@ -288,8 +329,8 @@ export const CodeDouanesListCard = ({
                             )}
                             {c.articles.map((a) => {
                               const aKey = `a-${a.id}`
-                              // Contenu replié par défaut ; déplié en cas de recherche
-                              const aOpen = expanded.has(aKey) || searching
+                              // Contenu replié par défaut ; déplié à la validation d'une recherche
+                              const aOpen = expanded.has(aKey)
                               return (
                                 <div
                                   key={a.id}
@@ -312,12 +353,20 @@ export const CodeDouanesListCard = ({
                                         <span className="font-medium">
                                           Article {a.numero}
                                         </span>
-                                        <span className="text-muted-foreground">
+                                        {/* <span className="text-muted-foreground">
                                           {" — "}
                                           {a.titre}
-                                        </span>
+                                        </span> */}
                                       </span>
                                     </button>
+                                    {a.indexed === false && (
+                                      <Badge
+                                        variant="outline"
+                                        className="shrink-0 text-[10px] font-normal text-muted-foreground"
+                                      >
+                                        Non indexé
+                                      </Badge>
+                                    )}
                                     <Button
                                       variant="ghost"
                                       size="icon"

@@ -1,4 +1,5 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   AlertDialog,
@@ -11,31 +12,62 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Scale } from "lucide-react"
-import { BTN_DESTRUCTIVE, BTN_OUTLINE } from "./form-styles"
 import {
-  INITIAL_TITRES,
-  type Article,
-  type ArticleFormValues,
-  type Chapitre,
-  type ChapitreFormValues,
-  type DeleteTarget,
-  type Titre,
-  type TitreFormValues,
+  CODE_DOUANES_QUERY_KEY,
+  addArticleDouane,
+  addChapitreDouane,
+  addTitreDouane,
+  deleteArticleDouane,
+  deleteChapitreDouane,
+  deleteTitreDouane,
+  fetchCodeDouanes,
+  getApiErrorMessage,
+  updateArticleDouane,
+  updateChapitreDouane,
+  updateTitreDouane,
+} from "@/api/code_douane" // ← adapter au chemin réel (dossier api/)
+import { BTN_DESTRUCTIVE, BTN_OUTLINE } from "./form-styles"
+import type {
+  Article,
+  ArticleFormValues,
+  Chapitre,
+  ChapitreFormValues,
+  DeleteTarget,
+  Titre,
+  TitreFormValues,
 } from "./types/code-douane-types"
 import { CodeDouanesListCard } from "./code-douanes-list-card"
 import { TitreFormDialog } from "./titre-form-dialog"
 import { ChapitreFormDialog } from "./chapitre-form-dialog"
 import { ArticleFormDialog } from "./article-form-dialog"
 
+const NO_TITRES: Titre[] = []
+
+// L'indexation Chroma d'un article créé/modifié se fait en tâche de fond côté
+// serveur : après une modification, on rafraîchit la liste toutes les 3 s
+// pendant 20 s pour que le badge "Non indexé" disparaisse tout seul.
+const POLL_INTERVAL_MS = 3000
+const POLL_DURATION_MS = 20000
+
 /**
- * Prototype : les données sont en mémoire (useState).
+ * Code des douanes branché sur l'API (/code-douanes).
  * Hiérarchie : Titre > Chapitre > Article (> contenu).
- * Pour brancher le backend, remplacer les handlers par des appels API
- * + invalidateQueries (comme dans categorie-section).
  */
 export const CodeDouanesSection = () => {
-  const [titres, setTitres] = useState<Titre[]>(INITIAL_TITRES)
-  const nextId = useRef(100)
+  const queryClient = useQueryClient()
+  const [pollUntil, setPollUntil] = useState(0)
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  const {
+    data: titres = NO_TITRES,
+    isLoading,
+    isError,
+    error: loadError,
+  } = useQuery({
+    queryKey: CODE_DOUANES_QUERY_KEY,
+    queryFn: fetchCodeDouanes,
+    refetchInterval: () => (Date.now() < pollUntil ? POLL_INTERVAL_MS : false),
+  })
 
   // Dialogs
   const [titreDialog, setTitreDialog] = useState<{ open: boolean; titre?: Titre }>({ open: false })
@@ -43,130 +75,75 @@ export const CodeDouanesSection = () => {
     open: boolean
     chapitre?: Chapitre
     titreId?: number
-    /** Titre d'origine lors d'une modification (le chapitre peut changer de titre) */
-    originTitreId?: number
   }>({ open: false })
   const [articleDialog, setArticleDialog] = useState<{
     open: boolean
     article?: Article
     chapitreId?: number
-    /** Chapitre d'origine lors d'une modification (l'article peut changer de chapitre) */
-    originChapitreId?: number
   }>({ open: false })
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
 
-  // Applique une transformation à chaque chapitre, tous titres confondus
-  function mapChapitres(fn: (c: Chapitre) => Chapitre) {
-    setTitres((prev) => prev.map((t) => ({ ...t, chapitres: t.chapitres.map(fn) })))
+  // Exécute un appel API, puis rafraîchit la liste (ou affiche l'erreur).
+  async function run(action: () => Promise<unknown>) {
+    setActionError(null)
+    try {
+      await action()
+      setPollUntil(Date.now() + POLL_DURATION_MS)
+      await queryClient.invalidateQueries({ queryKey: CODE_DOUANES_QUERY_KEY })
+    } catch (e) {
+      setActionError(getApiErrorMessage(e))
+    }
   }
 
   // ---------- Titres ----------
 
   function saveTitre(values: TitreFormValues) {
     const editing = titreDialog.titre
-    if (editing) {
-      setTitres((prev) => prev.map((t) => (t.id === editing.id ? { ...t, ...values } : t)))
-    } else {
-      const id = nextId.current++
-      setTitres((prev) => [...prev, { id, ...values, chapitres: [] }])
-    }
+    return run(() =>
+      editing ? updateTitreDouane(editing.id, values) : addTitreDouane(values)
+    )
   }
 
   // ---------- Chapitres ----------
+  // Le changement de titre d'un chapitre est géré par le serveur (titre_id).
 
   function saveChapitre(values: ChapitreFormValues) {
-    const { titre_id, ...fields } = values
     const editing = chapitreDialog.chapitre
-    const origin = chapitreDialog.originTitreId
-
-    if (!editing) {
-      const id = nextId.current++
-      setTitres((prev) =>
-        prev.map((t) =>
-          t.id === titre_id
-            ? { ...t, chapitres: [...t.chapitres, { id, ...fields, articles: [] }] }
-            : t
-        )
-      )
-      return
-    }
-
-    // Modification (éventuellement avec changement de titre)
-    setTitres((prev) =>
-      prev.map((t) => {
-        if (t.id === titre_id) {
-          return origin === titre_id
-            ? { ...t, chapitres: t.chapitres.map((c) => (c.id === editing.id ? { ...c, ...fields } : c)) }
-            : { ...t, chapitres: [...t.chapitres, { ...editing, ...fields }] }
-        }
-        if (t.id === origin) {
-          return { ...t, chapitres: t.chapitres.filter((c) => c.id !== editing.id) }
-        }
-        return t
-      })
+    return run(() =>
+      editing ? updateChapitreDouane(editing.id, values) : addChapitreDouane(values)
     )
   }
 
   // ---------- Articles ----------
+  // Le changement de chapitre d'un article est géré par le serveur
+  // (chapitre_id), qui ré-indexe aussi le vecteur de l'article.
 
   function saveArticle(values: ArticleFormValues) {
-    const { chapitre_id, ...fields } = values
     const editing = articleDialog.article
-    const origin = articleDialog.originChapitreId
-
-    if (!editing) {
-      const id = nextId.current++
-      mapChapitres((c) =>
-        c.id === chapitre_id ? { ...c, articles: [...c.articles, { id, ...fields }] } : c
-      )
-      return
-    }
-
-    // Modification (éventuellement avec changement de chapitre)
-    if (origin === chapitre_id) {
-      mapChapitres((c) =>
-        c.id === chapitre_id
-          ? { ...c, articles: c.articles.map((a) => (a.id === editing.id ? { ...a, ...fields } : a)) }
-          : c
-      )
-      return
-    }
-    mapChapitres((c) => {
-      if (c.id === origin) return { ...c, articles: c.articles.filter((a) => a.id !== editing.id) }
-      if (c.id === chapitre_id) return { ...c, articles: [...c.articles, { ...editing, ...fields }] }
-      return c
-    })
+    return run(() =>
+      editing ? updateArticleDouane(editing.id, values) : addArticleDouane(values)
+    )
   }
 
   // ---------- Suppression ----------
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!deleteTarget) return
-    if (deleteTarget.type === "titre") {
-      setTitres((prev) => prev.filter((t) => t.id !== deleteTarget.titreId))
-    } else if (deleteTarget.type === "chapitre") {
-      setTitres((prev) =>
-        prev.map((t) => ({
-          ...t,
-          chapitres: t.chapitres.filter((c) => c.id !== deleteTarget.chapitreId),
-        }))
-      )
-    } else {
-      mapChapitres((c) =>
-        c.id === deleteTarget.chapitreId
-          ? { ...c, articles: c.articles.filter((a) => a.id !== deleteTarget.articleId) }
-          : c
-      )
-    }
+    const target = deleteTarget
     setDeleteTarget(null)
+    await run(() => {
+      if (target.type === "titre") return deleteTitreDouane(target.titreId)
+      if (target.type === "chapitre") return deleteChapitreDouane(target.chapitreId)
+      return deleteArticleDouane(target.articleId)
+    })
   }
 
   const deleteMessage =
     deleteTarget?.type === "titre"
-      ? "Ce titre, ses chapitres et tous leurs articles seront supprimés."
+      ? "Ce titre, ses chapitres et tous leurs articles (ainsi que leurs vecteurs indexés) seront supprimés."
       : deleteTarget?.type === "chapitre"
-        ? "Ce chapitre et tous ses articles seront supprimés."
-        : "Cet article sera supprimé."
+        ? "Ce chapitre et tous ses articles (ainsi que leurs vecteurs indexés) seront supprimés."
+        : "Cet article (ainsi que son vecteur indexé) sera supprimé."
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -187,24 +164,43 @@ export const CodeDouanesSection = () => {
             </div>
           </div>
 
-          <CodeDouanesListCard
-            titres={titres}
-            onAddTitre={() => setTitreDialog({ open: true })}
-            onEditTitre={(t) => setTitreDialog({ open: true, titre: t })}
-            onDeleteTitre={(t) => setDeleteTarget({ type: "titre", titreId: t.id })}
-            onAddChapitre={(titreId) => setChapitreDialog({ open: true, titreId })}
-            onEditChapitre={(c, titreId) =>
-              setChapitreDialog({ open: true, chapitre: c, titreId, originTitreId: titreId })
-            }
-            onDeleteChapitre={(c) => setDeleteTarget({ type: "chapitre", chapitreId: c.id })}
-            onAddArticle={(chapitreId) => setArticleDialog({ open: true, chapitreId })}
-            onEditArticle={(a, chapitreId) =>
-              setArticleDialog({ open: true, article: a, chapitreId, originChapitreId: chapitreId })
-            }
-            onDeleteArticle={(a, chapitreId) =>
-              setDeleteTarget({ type: "article", chapitreId, articleId: a.id })
-            }
-          />
+          {actionError && (
+            <p
+              role="alert"
+              className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {actionError}
+            </p>
+          )}
+
+          {isLoading ? (
+            <p className="py-16 text-center text-sm text-muted-foreground">
+              Chargement du Code des douanes…
+            </p>
+          ) : isError ? (
+            <p role="alert" className="py-16 text-center text-sm text-destructive">
+              Impossible de charger le Code des douanes : {getApiErrorMessage(loadError)}
+            </p>
+          ) : (
+            <CodeDouanesListCard
+              titres={titres}
+              onAddTitre={() => setTitreDialog({ open: true })}
+              onEditTitre={(t) => setTitreDialog({ open: true, titre: t })}
+              onDeleteTitre={(t) => setDeleteTarget({ type: "titre", titreId: t.id })}
+              onAddChapitre={(titreId) => setChapitreDialog({ open: true, titreId })}
+              onEditChapitre={(c, titreId) =>
+                setChapitreDialog({ open: true, chapitre: c, titreId })
+              }
+              onDeleteChapitre={(c) => setDeleteTarget({ type: "chapitre", chapitreId: c.id })}
+              onAddArticle={(chapitreId) => setArticleDialog({ open: true, chapitreId })}
+              onEditArticle={(a, chapitreId) =>
+                setArticleDialog({ open: true, article: a, chapitreId })
+              }
+              onDeleteArticle={(a, chapitreId) =>
+                setDeleteTarget({ type: "article", chapitreId, articleId: a.id })
+              }
+            />
+          )}
         </div>
       </div>
 

@@ -15,7 +15,7 @@ export function NavMain({
     title: string
     url: string
     icon?: React.ReactNode
-    accessibility?: string
+    roles?: readonly string[]
   }[]
 }) {
   const location = useLocation()
@@ -25,26 +25,23 @@ export function NavMain({
     <SidebarGroup>
       <SidebarGroupContent className="flex flex-col gap-2">
         <SidebarMenu>
-          {items.map((item) => {
-            if (item.accessibility?.split(",")?.includes(role)) {
-              return (
-                <SidebarMenuItem key={item.url}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={location.pathname === item.url}
-                    tooltip={item.title}
-                    className="data-[active=true]:bg-primary data-[active=true]:font-medium data-[active=true]:text-primary-foreground"
-                  >
-                    <Link to={item.url}>
-                      {item.icon}
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )
-            }
-            return null
-          })}
+          {items
+            .filter((item) => item.roles?.includes(role))
+            .map((item) => (
+              <SidebarMenuItem key={item.url}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={location.pathname === item.url}
+                  tooltip={item.title}
+                  className="data-[active=true]:bg-primary data-[active=true]:font-medium data-[active=true]:text-primary-foreground"
+                >
+                  <Link to={item.url}>
+                    {item.icon}
+                    <span>{item.title}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>

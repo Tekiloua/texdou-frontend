@@ -6,7 +6,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { GearIcon } from "@phosphor-icons/react"
+import { useAuthStore } from "@/store/useAuthStore"
 import { SettingsDialog } from "./settings/settings-dialog"
 
 export function NavSecondary({
@@ -17,20 +17,30 @@ export function NavSecondary({
     title: string
     url: string
     icon: React.ReactNode
+    roles?: readonly string[]
   }[]
 } & React.ComponentPropsWithoutRef<typeof SidebarGroup>) {
   const [settingsOpen, setSettingsOpen] = React.useState(false)
+  const { user } = useAuthStore()
+  const role = user?.role || "unknown"
 
   return (
     <SidebarGroup {...props}>
       <SidebarGroupContent>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => setSettingsOpen(true)}>
-              <GearIcon />
-              <span>Paramètres</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          {items
+            .filter((item) => item.roles?.includes(role))
+            .map((item) => (
+              <SidebarMenuItem key={item.title}>
+                <SidebarMenuButton
+                  tooltip={item.title}
+                  onClick={() => setSettingsOpen(true)}
+                >
+                  {item.icon}
+                  <span>{item.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
         </SidebarMenu>
       </SidebarGroupContent>
 

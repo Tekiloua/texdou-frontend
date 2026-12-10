@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { useQuery } from "@tanstack/react-query"
 import {
   AreaChart,
@@ -14,18 +15,20 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarRange,
+  Check,
+  ChevronDown,
   Coins,
   Gauge,
   RotateCcw,
+  Search,
   User,
-  Users,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
-import { fetchConsommations, type Consommation } from "@/api/api"
+import { fetchConsommations, fetchUsers, type Consommation } from "@/api/api"
 import { BTN_OUTLINE, BTN_PRIMARY, INPUT } from "./form-styles"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -245,6 +248,203 @@ function ShareBar({ pct, barClass }: { pct: number; barClass: string }) {
   )
 }
 
+// ─── Filtre utilisateur : liste déroulante avec recherche ─────────────────────
+//
+// 8 lignes visibles (8 × h-9 = max-h-72), le reste au défilement.
+// La recherche porte sur le libellé complet « Nom - Matricule ».
+
+interface UserFilterOption {
+  numero: string
+  tokens: number
+}
+
+const normalizeText = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+
+function UserFilter({
+  options,
+  value,
+  showTokens,
+  getLabel,
+  onChange,
+}: {
+  options: UserFilterOption[]
+  // "" = tous ; "__mine" = vue « Mes consommations » ; sinon un matricule
+  value: string
+  showTokens: boolean
+  getLabel: (numero: string) => string
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState("")
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [pos, setPos] = useState<{
+    left: number
+    top?: number
+    bottom?: number
+  } | null>(null)
+
+  const PANEL_WIDTH = 288 // w-72
+  const PANEL_HEIGHT = 340 // recherche (~37px) + 8 lignes (288px) + marge
+
+  useEffect(() => {
+    if (!open) return
+
+    // Le menu est rendu dans document.body (position fixed) : on le place
+    // à partir du bouton, et on l'ouvre vers le haut s'il manque de place.
+    const updatePos = () => {
+      const r = triggerRef.current?.getBoundingClientRect()
+      if (!r) return
+      const spaceBelow = window.innerHeight - r.bottom
+      const openUp = spaceBelow < PANEL_HEIGHT && r.top > spaceBelow
+      const left = Math.max(
+        8,
+        Math.min(r.left, window.innerWidth - PANEL_WIDTH - 8)
+      )
+      setPos(
+        openUp
+          ? { left, bottom: window.innerHeight - r.top + 4 }
+          : { left, top: r.bottom + 4 }
+      )
+    }
+    updatePos()
+
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (rootRef.current?.contains(t) || panelRef.current?.contains(t)) return
+      setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey)
+    // capture = true : attrape aussi le scroll des conteneurs internes
+    window.addEventListener("scroll", updatePos, true)
+    window.addEventListener("resize", updatePos)
+    return () => {
+      document.removeEventListener("mousedown", onDown)
+      document.removeEventListener("keydown", onKey)
+      window.removeEventListener("scroll", updatePos, true)
+      window.removeEventListener("resize", updatePos)
+    }
+  }, [open])
+
+  // Le champ n'existe qu'une fois le menu positionné : on focus à ce moment-là.
+  const positioned = pos !== null
+  useEffect(() => {
+    if (open && positioned) inputRef.current?.focus()
+  }, [open, positioned])
+
+  const q = normalizeText(query.trim())
+  const filtered = q
+    ? options.filter((o) => normalizeText(getLabel(o.numero)).includes(q))
+    : options
+
+  const choose = (v: string) => {
+    onChange(v)
+    setOpen(false)
+    setQuery("")
+  }
+
+  const triggerText =
+    value === "__mine"
+      ? "Filtrer par utilisateur"
+      : value === ""
+        ? "Tous les utilisateurs"
+        : getLabel(value)
+
+  const itemClass =
+    "flex h-9 w-full items-center gap-2 px-3 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => {
+          setQuery("")
+          setOpen((o) => !o)
+        }}
+        className={`flex h-8 w-64 items-center justify-between gap-2 rounded-md px-3 text-sm outline-none ${INPUT}`}
+      >
+        <span className="truncate">{triggerText}</span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+
+      {open &&
+        pos &&
+        createPortal(
+        <div
+          ref={panelRef}
+          style={{ left: pos.left, top: pos.top, bottom: pos.bottom }}
+          className="fixed z-50 w-72 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md"
+        >
+          <div className="flex items-center gap-2 border-b px-3">
+            <Search className="size-4 shrink-0 text-muted-foreground" />
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Rechercher par nom ou matricule…"
+              className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+          </div>
+
+          <div role="listbox" className="max-h-72 overflow-y-auto">
+            {!q && (
+              <button
+                type="button"
+                role="option"
+                aria-selected={value === ""}
+                className={itemClass}
+                onClick={() => choose("")}
+              >
+                <span className="flex-1 truncate">Tous les utilisateurs</span>
+                {value === "" && <Check className="size-4 shrink-0" />}
+              </button>
+            )}
+
+            {filtered.map((o) => (
+              <button
+                key={o.numero}
+                type="button"
+                role="option"
+                aria-selected={value === o.numero}
+                className={itemClass}
+                onClick={() => choose(o.numero)}
+              >
+                <span className="flex-1 truncate">{getLabel(o.numero)}</span>
+                {showTokens && (
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {formatCompact(o.tokens)}
+                  </span>
+                )}
+                {value === o.numero && <Check className="size-4 shrink-0" />}
+              </button>
+            ))}
+
+            {filtered.length === 0 && (
+              <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                Aucun utilisateur trouvé
+              </p>
+            )}
+          </div>
+        </div>,
+        document.body
+      )}
+    </div>
+  )
+}
+
 // ─── Composant principal ──────────────────────────────────────────────────────
 
 export const ConsommationSection = () => {
@@ -253,6 +453,8 @@ export const ConsommationSection = () => {
   const [activePreset, setActivePreset] = useState<PresetKey>("all")
   // false = consommation totale (tous les utilisateurs) ; true = "mes consommations"
   const [onlyMine, setOnlyMine] = useState(false)
+  // "" = tous les utilisateurs ; sinon numéro de l'utilisateur ciblé
+  const [selectedUser, setSelectedUser] = useState("")
 
   const dateError = Boolean(dateDebut && dateFin && dateDebut > dateFin)
 
@@ -268,10 +470,60 @@ export const ConsommationSection = () => {
     enabled: !dateError,
   })
 
+  // Noms des utilisateurs (matricule = numero). /users est réservé aux
+  // admins/experts : en cas d'échec (403…), on retombe sur le seul matricule.
+  const { data: users = [] } = useQuery({
+    queryKey: ["users"],
+    queryFn: fetchUsers,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  })
+
+  const nameByNumero = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const u of users) {
+      if (u.username?.trim()) map.set(u.numero, u.username.trim())
+    }
+    return map
+  }, [users])
+
+  // "Nom - Matricule" si le nom est connu, sinon "Matricule".
+  const userLabel = (numero: string) => {
+    const name = nameByNumero.get(numero)
+    return name ? `${name} - ${numero}` : numero
+  }
+
   // Filtrage côté client en filet de sécurité (si l'API ne filtre pas).
-  const data = useMemo(
+  const dateFiltered = useMemo(
     () => filterByDateRange(rawData, dateDebut, dateFin),
     [rawData, dateDebut, dateFin]
+  )
+
+  // Liste des utilisateurs présents sur la période (triés par consommation
+  // décroissante). L'utilisateur sélectionné reste toujours dans la liste,
+  // même s'il n'a aucun appel sur la période courante.
+  const userOptions = useMemo(() => {
+    const totals = new Map<string, number>()
+    for (const c of dateFiltered) {
+      totals.set(c.numero, (totals.get(c.numero) ?? 0) + c.input + c.output)
+    }
+    // On ajoute les utilisateurs connus (même sans appel sur la période) pour
+    // pouvoir aussi les choisir depuis la vue « Mes consommations ».
+    for (const numero of nameByNumero.keys()) {
+      if (!totals.has(numero)) totals.set(numero, 0)
+    }
+    if (selectedUser && !totals.has(selectedUser)) totals.set(selectedUser, 0)
+    return Array.from(totals.entries())
+      .map(([numero, tokens]) => ({ numero, tokens }))
+      .sort((a, b) => b.tokens - a.tokens || a.numero.localeCompare(b.numero))
+  }, [dateFiltered, selectedUser, nameByNumero])
+
+  const data = useMemo(
+    () =>
+      selectedUser
+        ? dateFiltered.filter((c) => c.numero === selectedUser)
+        : dateFiltered,
+    [dateFiltered, selectedUser]
   )
 
   const totalInput = data.reduce((s: number, c: Consommation) => s + c.input, 0)
@@ -299,7 +551,18 @@ export const ConsommationSection = () => {
     setter(v)
   }
 
-  const hasFilter = Boolean(dateDebut || dateFin)
+  const resetFilters = () => {
+    applyPreset("all")
+    setSelectedUser("")
+  }
+
+  const setScope = (mine: boolean) => {
+    setOnlyMine(mine)
+    // Le filtre par utilisateur n'a de sens qu'en vue "tous les utilisateurs".
+    setSelectedUser("")
+  }
+
+  const hasFilter = Boolean(dateDebut || dateFin || selectedUser)
 
   const inputPct =
     totalTokens > 0 ? Math.round((totalInput / totalTokens) * 100) : 0
@@ -328,7 +591,9 @@ export const ConsommationSection = () => {
           <p className="text-sm text-muted-foreground">
             {onlyMine
               ? "Suivi de vos tokens utilisés par les appels au modèle"
-              : "Suivi des tokens utilisés par tous les utilisateurs"}
+              : selectedUser
+                ? `Suivi des tokens utilisés par ${userLabel(selectedUser)}`
+                : "Suivi des tokens utilisés par tous les utilisateurs"}
           </p>
         </div>
       </div>
@@ -346,7 +611,7 @@ export const ConsommationSection = () => {
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => applyPreset("all")}
+                onClick={resetFilters}
                 className="text-muted-foreground"
               >
                 <RotateCcw />
@@ -362,23 +627,25 @@ export const ConsommationSection = () => {
               <Button
                 type="button"
                 size="sm"
-                aria-pressed={!onlyMine}
-                className={toggleClass(!onlyMine)}
-                onClick={() => setOnlyMine(false)}
-              >
-                <Users />
-                Tous les utilisateurs
-              </Button>
-              <Button
-                type="button"
-                size="sm"
                 aria-pressed={onlyMine}
                 className={toggleClass(onlyMine)}
-                onClick={() => setOnlyMine(true)}
+                onClick={() => setScope(true)}
               >
                 <User />
                 Mes consommations
               </Button>
+              <UserFilter
+                options={userOptions}
+                value={onlyMine ? "__mine" : selectedUser}
+                showTokens={!onlyMine}
+                getLabel={userLabel}
+                onChange={(v) => {
+                  // Choisir une option (y compris « Tous ») quitte la vue
+                  // « Mes consommations ».
+                  setOnlyMine(false)
+                  setSelectedUser(v)
+                }}
+              />
             </div>
 
             {/* Périodes rapides */}
@@ -425,8 +692,8 @@ export const ConsommationSection = () => {
             </div>
             {hasFilter && !dateError && (
               <p className="pb-2 text-xs text-muted-foreground">
-                {data.length} résultat{data.length !== 1 ? "s" : ""} sur la
-                période sélectionnée
+                {data.length} résultat{data.length !== 1 ? "s" : ""} pour les
+                filtres sélectionnés
               </p>
             )}
           </div>
@@ -458,7 +725,13 @@ export const ConsommationSection = () => {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StatCard
-            title={onlyMine ? "Mes tokens" : "Total tokens"}
+            title={
+              onlyMine
+                ? "Mes tokens"
+                : selectedUser
+                  ? `Tokens de ${userLabel(selectedUser)}`
+                  : "Total tokens"
+            }
             icon={<Coins />}
             value={formatCompact(totalTokens)}
             full={formatNumber(totalTokens)}
@@ -587,7 +860,7 @@ export const ConsommationSection = () => {
                 variant="outline"
                 size="sm"
                 className={`mt-2 ${BTN_OUTLINE}`}
-                onClick={() => applyPreset("all")}
+                onClick={resetFilters}
               >
                 Réinitialiser les filtres
               </Button>

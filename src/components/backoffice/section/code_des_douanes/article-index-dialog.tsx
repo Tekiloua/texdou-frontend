@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,6 +11,11 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Database } from "lucide-react"
+import {
+  CODE_DOUANES_QUERY_KEY,
+  getApiErrorMessage,
+  indexArticleRequest,
+} from "@/api/code_douane" // ← adapter au chemin réel (dossier api/)
 import type { Article, Chapitre, Titre } from "./types/code-douane-types"
 import { BTN_OUTLINE, BTN_PRIMARY } from "./form-styles"
 
@@ -21,12 +27,18 @@ interface Props {
   article?: Article
 }
 
-type Status = "idle" | "running" | "done"
-type Line = { kind: "cmd" | "info" | "ok"; text: string }
+type Status = "idle" | "running" | "done" | "error"
+type ApiState = "pending" | "ok" | "error"
+type Line = { kind: "cmd" | "info" | "ok" | "error"; text: string }
 
 const STEP_DELAY = 700
 
-/** Dialog de (ré)indexation simulée d'un article : 1 article = 1 chunk */
+/**
+ * Dialog de (ré)indexation d'un article : 1 article = 1 chunk.
+ * L'appel API réel (POST /code-douanes/articles/{id}/index) part au clic sur
+ * "Réindexer" ; les lignes du terminal défilent pendant ce temps, et la ligne
+ * finale (succès ou erreur) n'apparaît qu'une fois la réponse du serveur reçue.
+ */
 export const ArticleIndexDialog = ({
   open,
   onOpenChange,
@@ -34,56 +46,84 @@ export const ArticleIndexDialog = ({
   chapitre,
   article,
 }: Props) => {
+  const queryClient = useQueryClient()
   const [status, setStatus] = useState<Status>("idle")
+  const [apiState, setApiState] = useState<ApiState>("pending")
+  const [errorMsg, setErrorMsg] = useState("")
   const [shown, setShown] = useState(0)
 
   const prefix =
     titre && chapitre && article
-      ? `Titre ${titre.numero} — ${titre.titre} > Chapitre ${chapitre.numero} — ${chapitre.titre} > Article ${article.numero} — ${article.titre}`
+      ? `Titre ${titre.numero} — ${titre.titre} > Chapitre ${chapitre.numero} — ${chapitre.titre} > Article ${article.numero}${article.titre ? ` — ${article.titre}` : ""}`
       : ""
   const chunkText = article ? `${prefix}\n\n${article.contenu}` : ""
   const tokens = Math.ceil(chunkText.length / 4)
 
-  const lines: Line[] = article
+  // Étapes affichées pendant que le serveur travaille
+  const steps: Line[] = article
     ? [
         { kind: "cmd", text: `$ index --article ${article.numero} --mode reindex` },
         { kind: "info", text: "› Construction du chunk (1 article = 1 chunk)…" },
         { kind: "info", text: "› Ajout du préfixe hiérarchique (Titre > Chapitre > Article)…" },
         { kind: "info", text: `› Calcul de l'embedding (${chunkText.length} caractères, ~${tokens} tokens)…` },
-        { kind: "info", text: "› Suppression de l'ancien vecteur et écriture dans l'index…" },
-        { kind: "ok", text: `✔ Article ${article.numero} indexé avec succès` },
+        { kind: "info", text: "› Remplacement du vecteur existant (même identifiant)…" },
       ]
     : []
+
+  const finalLine: Line | null =
+    status === "done" && article
+      ? { kind: "ok", text: `✔ Article ${article.numero} indexé avec succès` }
+      : status === "error"
+        ? { kind: "error", text: `✖ Échec de l'indexation : ${errorMsg}` }
+        : null
 
   // Réinitialise à chaque ouverture
   useEffect(() => {
     if (open) {
       setStatus("idle")
+      setApiState("pending")
+      setErrorMsg("")
       setShown(0)
     }
   }, [open, article?.id])
 
-  // Affiche les lignes du terminal l'une après l'autre
+  // Affiche les étapes l'une après l'autre, puis attend la réponse du serveur
   useEffect(() => {
     if (status !== "running") return
-    if (shown >= lines.length) {
-      setStatus("done")
-      return
+    if (shown < steps.length) {
+      const timer = setTimeout(() => setShown((n) => n + 1), STEP_DELAY)
+      return () => clearTimeout(timer)
     }
-    const timer = setTimeout(() => setShown((n) => n + 1), STEP_DELAY)
-    return () => clearTimeout(timer)
-  }, [status, shown, lines.length])
+    if (apiState === "ok") setStatus("done")
+    else if (apiState === "error") setStatus("error")
+  }, [status, shown, steps.length, apiState])
 
   function start() {
+    if (!article) return
     setShown(1)
+    setApiState("pending")
+    setErrorMsg("")
     setStatus("running")
+
+    indexArticleRequest(article.id)
+      .then(() => {
+        setApiState("ok")
+        queryClient.invalidateQueries({ queryKey: CODE_DOUANES_QUERY_KEY })
+      })
+      .catch((e) => {
+        setErrorMsg(getApiErrorMessage(e))
+        setApiState("error")
+      })
   }
 
   const lineColor: Record<Line["kind"], string> = {
     cmd: "text-foreground",
     info: "text-muted-foreground",
     ok: "text-primary font-semibold",
+    error: "text-destructive font-semibold",
   }
+
+  const visibleLines = [...steps.slice(0, shown), ...(finalLine ? [finalLine] : [])]
 
   return (
     <AlertDialog
@@ -127,7 +167,7 @@ export const ArticleIndexDialog = ({
             </p>
           </div>
 
-          {/* Terminal (design uniquement, non flottant) */}
+          {/* Terminal */}
           {status !== "idle" && (
             <div
               className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground"
@@ -156,7 +196,7 @@ export const ArticleIndexDialog = ({
                 )}
               </div>
               <div className="max-h-48 space-y-1.5 overflow-y-auto bg-card p-3 font-mono text-[11px] leading-relaxed">
-                {lines.slice(0, shown).map((l, i) => (
+                {visibleLines.map((l, i) => (
                   <p key={i} className={lineColor[l.kind]}>
                     {l.text}
                   </p>
@@ -174,8 +214,12 @@ export const ArticleIndexDialog = ({
           <p className="self-center text-xs text-muted-foreground">
             {status === "idle" &&
               "Confirmer la réindexation ? L'ancien vecteur de cet article sera remplacé."}
-            {status === "running" && "Indexation en cours…"}
+            {status === "running" &&
+              (shown >= steps.length && apiState === "pending"
+                ? "En attente de la réponse du serveur…"
+                : "Indexation en cours…")}
             {status === "done" && "Indexation terminée."}
+            {status === "error" && "L'indexation a échoué. Vous pouvez réessayer."}
           </p>
           <div className="flex gap-2">
             {status === "done" ? (
@@ -188,14 +232,14 @@ export const ArticleIndexDialog = ({
                   className={BTN_OUTLINE}
                   disabled={status === "running"}
                 >
-                  Annuler
+                  {status === "error" ? "Fermer" : "Annuler"}
                 </AlertDialogCancel>
                 <Button
                   className={BTN_PRIMARY}
                   disabled={status === "running"}
                   onClick={start}
                 >
-                  Réindexer
+                  {status === "error" ? "Réessayer" : "Réindexer"}
                 </Button>
               </>
             )}
