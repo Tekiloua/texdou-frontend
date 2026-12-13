@@ -14,6 +14,8 @@ export interface ApiStatut {
   description: string | null
   slug: string | null
   couleur: string | null
+  parent_id?: number | null
+  textes_concernes: number
   sous_statuts: ApiStatut[]
 }
 
@@ -24,6 +26,8 @@ export interface StatutRow {
   description: string
   color: string
   depth: number
+  parentId: number | null
+  textesConcernes: number
 }
 
 // ---------- Schéma Zod ----------
@@ -49,6 +53,8 @@ export function flattenStatuts(list: ApiStatut[], depth = 0): StatutRow[] {
       description: s.description ?? "—",
       color: s.couleur ?? "#0E7490",
       depth,
+      parentId: s.parent_id ?? null,
+      textesConcernes: s.textes_concernes ?? 0,
     })
     if (s.sous_statuts?.length) {
       result.push(...flattenStatuts(s.sous_statuts, depth + 1))

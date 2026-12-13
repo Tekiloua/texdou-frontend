@@ -1,14 +1,20 @@
 import { useEffect, useState } from "react"
-import { FileUp, X, FileText } from "lucide-react"
+import { FileUp, X, FileText, Play, Loader2, ChartNoAxesColumn, FileInput, RotateCcw, CheckCircle2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import type { FileAnalysis, PageProgress } from "./useDocumentAnalysis"
+import { fetchTexteDocumentQualites, getLinkedDocumentId } from "@/api/api"
 
 interface UploadDocumentProps {
   files: File[]
   onFilesChange: (files: File[]) => void
-  // Appelé pour chaque fichier nouvellement sélectionné (pas pour les
-  // fichiers déjà présents dans `files` au montage) — sert à déclencher
-  // l'analyse de qualité en direct (mini console) dès l'import, avant même
-  // l'enregistrement du texte. Voir useDocumentAnalysis.
-  onFilePicked?: (file: File) => void
+  analyses: Map<string, FileAnalysis>
+  onAnalyze: (file: File) => void
+  onInsert: (file: File) => void
+  keyFor: (file: File) => string
+  disabled?: boolean
+  texteId?: string
 }
 
 // ── Miniatures des fichiers importés (image et PDF) ─────────────────────────
@@ -113,46 +119,265 @@ function FileThumbnail({ file }: { file: File }) {
 export function UploadDocument({
   files,
   onFilesChange,
-  onFilePicked,
+  analyses,
+  onAnalyze,
+  onInsert,
+  keyFor,
+  disabled = false,
+  texteId,
 }: UploadDocumentProps) {
+  // Les qualités enregistrées sont disponibles avant toute nouvelle analyse.
+  // Aucun VLM n'est déclenché ici : la réanalyse reste exclusivement manuelle.
+  const [savedQualities, setSavedQualities] = useState<Map<number, PageProgress[]>>(new Map())
+  const documentIds = files.map(getLinkedDocumentId).filter((id): id is number => id !== undefined)
+  const documentIdsKey = [...new Set(documentIds)].sort((a, b) => a - b).join(",")
+  useEffect(() => {
+    let cancelled = false
+    const ids = documentIdsKey ? documentIdsKey.split(",").map(Number) : []
+    if (!ids.length) {
+      setSavedQualities(new Map())
+      return
+    }
+    if (!texteId) return
+    Promise.allSettled(ids.map((id) => fetchTexteDocumentQualites(texteId, id)))
+      .then((results) => {
+        if (cancelled) return
+        const qualityMap = new Map<number, PageProgress[]>()
+        results.forEach((result, index) => {
+          if (result.status === "rejected") {
+            console.error(`Qualités du document ${ids[index]} indisponibles :`, result.reason)
+            return
+          }
+          const pages = result.value
+          qualityMap.set(ids[index], pages.map((p) => ({
+            page: p.page,
+            totalPages: pages.length,
+            status: "done" as const,
+            score: p.score,
+            blur: p.blur,
+            skew: p.skew,
+            noise_score: p.noise_score,
+            black_pixel_ratio: p.black_pixel_ratio,
+            entropy: p.entropy,
+            brightness: p.brightness,
+          })))
+        })
+        setSavedQualities(qualityMap)
+      })
+    return () => { cancelled = true }
+  }, [documentIdsKey, texteId])
+
   return (
     <div className="border-b border-foreground/20 bg-muted px-5 py-3">
       <p className="mb-2 text-xs font-semibold tracking-wide text-foreground/70 uppercase">
         Documents source (images, PDF)
       </p>
 
-      {/* Grille de miniatures des fichiers déjà importés */}
+      {/* Chaque document garde ses actions à l'extérieur de la carte,
+          dans une colonne distincte à droite, sans rognage du HoverCard. */}
       {files.length > 0 && (
-        <div className="mb-2 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
-          {files.map((file, index) => (
-            <div
-              key={`${file.name}-${file.lastModified}-${index}`}
-              className="group relative aspect-square overflow-hidden rounded-lg border border-foreground/20 bg-background"
-            >
-              <FileThumbnail file={file} />
-              {/* Nom + taille, visibles en permanence en bas de la miniature */}
-              <div className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1.5 py-1 text-[10px] text-white">
-                {file.name}
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  onFilesChange(files.filter((_, i) => i !== index))
-                }
-                className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground opacity-0 shadow transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive"
-                title="Retirer le fichier"
+        <div className="mb-3 grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {files.map((file, index) => {
+            const entry = analyses.get(keyFor(file))
+            const isRunning = entry?.status === "queued" || entry?.status === "processing"
+            const isDone = entry?.status === "done"
+            const storedPages = savedQualities.get(getLinkedDocumentId(file) ?? -1) ?? []
+            const qualityPages: PageProgress[] = isDone ? entry.pages : storedPages
+            const hasQuality = qualityPages.length > 0 && !isRunning
+            const hasText = isDone && entry.pages.some((p) => Boolean(p.text?.trim()))
+            // Les actions utilisables ressortent nettement ; les actions bloquées
+            // restent sobres. Uniquement des tokens de couleur Shadcn/UI.
+            const actionBase =
+              "size-10 rounded-xl border shadow-sm transition-all duration-200 " +
+              "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 " +
+              "enabled:hover:-translate-y-0.5 enabled:hover:shadow-md " +
+              "disabled:cursor-not-allowed disabled:border-border disabled:bg-muted " +
+              "disabled:text-muted-foreground/45 disabled:opacity-55 disabled:shadow-none"
+            const actionStrong =
+              `${actionBase} border-primary bg-primary text-primary-foreground ` +
+              "enabled:hover:border-primary/90 enabled:hover:bg-primary/90"
+            const actionReady =
+              `${actionBase} border-primary/50 bg-primary/15 text-primary ` +
+              "ring-1 ring-primary/15 enabled:hover:bg-primary/25"
+            const actionDestructive =
+              `${actionBase} border-destructive/50 bg-destructive/10 text-destructive ` +
+              "ring-1 ring-destructive/15 enabled:hover:border-destructive " +
+              "enabled:hover:bg-destructive enabled:hover:text-destructive-foreground"
+
+            return (
+              <div
+                key={`${file.name}-${file.lastModified}-${index}`}
+                className="group flex min-w-0 items-center gap-3"
               >
-                <X className="h-3 w-3" />
-              </button>
-            </div>
-          ))}
+                {/* Carte du document : pas de boutons intégrés à l'aperçu. */}
+                <div className="relative aspect-square min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-background shadow-sm">
+                  <FileThumbnail file={file} />
+                  <div className="absolute inset-x-0 bottom-0 truncate bg-foreground/80 px-2 py-1.5 text-[10px] text-background">
+                    {file.name}
+                  </div>
+                </div>
+
+                {/* Quatre actions externes, disposées verticalement à droite. */}
+                <div className="z-10 flex shrink-0 flex-col items-center gap-4 pr-1">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className={actionStrong}
+                        disabled={isRunning || disabled}
+                        onClick={() => onAnalyze(file)}
+                        aria-label={isDone ? "Relancer l'analyse VLM" : "Analyser avec le VLM"}
+                      >
+                        {isRunning ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : isDone ? (
+                          <RotateCcw className="size-4" />
+                        ) : (
+                          <Play className="size-4" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">
+                      {isDone ? "Relancer l'analyse VLM" : "Analyser (VLM + qualité)"}
+                    </TooltipContent>
+                  </Tooltip>
+
+                  <HoverCard openDelay={150} closeDelay={150}>
+                    <HoverCardTrigger asChild>
+                      <span tabIndex={hasQuality ? 0 : -1} className="inline-flex">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className={hasQuality ? actionReady : actionBase}
+                          disabled={!hasQuality}
+                          aria-label="Voir la qualité des pages"
+                          onClick={(e) => e.preventDefault()}
+                        >
+                          <ChartNoAxesColumn className="size-4" />
+                        </Button>
+                      </span>
+                    </HoverCardTrigger>
+                    {hasQuality && (
+                      <HoverCardContent
+                        side="left"
+                        align="center"
+                        sideOffset={14}
+                        className="max-h-[min(28rem,75vh)] w-[340px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-lg"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <h4 className="text-sm font-semibold text-foreground">Qualité du document</h4>
+                            <p className="truncate text-xs text-muted-foreground" title={file.name}>{file.name}</p>
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary">
+                            <CheckCircle2 className="size-3.5" />
+                            Analysé
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {qualityPages.length} page{qualityPages.length > 1 ? "s" : ""} analysée{qualityPages.length > 1 ? "s" : ""}
+                        </p>
+                        <div className="mt-3 divide-y divide-border border-t border-border">
+                          {qualityPages.map((pg) => {
+                            const score = typeof pg.score === "number" && Number.isFinite(pg.score)
+                              ? Math.max(0, Math.min(100, pg.score))
+                              : null
+                            const lowScore = score !== null && score < 40
+                            return (
+                              <section key={pg.page} className="space-y-3 py-3 first:pt-3 last:pb-0">
+                                <div className="flex items-center justify-between gap-3">
+                                  <span className="text-sm font-medium text-foreground">Page {pg.page}</span>
+                                  <span className={`text-xs font-semibold tabular-nums ${lowScore ? "text-destructive" : "text-primary"}`}>
+                                    {score === null ? "Score indisponible" : `${score.toFixed(1)} / 100`}
+                                  </span>
+                                </div>
+                                <div
+                                  className="h-1 overflow-hidden rounded-full bg-muted"
+                                  role="progressbar"
+                                  aria-label={`Qualité de la page ${pg.page}`}
+                                  aria-valuemin={0}
+                                  aria-valuemax={100}
+                                  aria-valuenow={score ?? undefined}
+                                >
+                                  <div
+                                    className={`h-full rounded-full ${lowScore ? "bg-destructive" : "bg-primary"}`}
+                                    style={{ width: `${score ?? 0}%` }}
+                                  />
+                                </div>
+                                <div className="grid grid-cols-2 gap-x-5 gap-y-2.5">
+                                  {[
+                                    ["Netteté", pg.blur?.toFixed(2) ?? "—"],
+                                    ["Inclinaison", pg.skew == null ? "—" : `${pg.skew.toFixed(2)}°`],
+                                    ["Bruit", pg.noise_score?.toFixed(2) ?? "—"],
+                                    ["Pixels noirs", pg.black_pixel_ratio?.toFixed(2) ?? "—"],
+                                    ["Entropie", pg.entropy?.toFixed(2) ?? "—"],
+                                    ["Luminosité", pg.brightness == null ? "—" : `${pg.brightness.toFixed(2)}%`],
+                                  ].map(([label, value]) => (
+                                    <div key={label} className="min-w-0 space-y-0.5">
+                                      <p className="text-[11px] text-muted-foreground">{label}</p>
+                                      <p className="text-sm font-medium tabular-nums text-foreground">{value}</p>
+                                    </div>
+                                  ))}
+                                </div>
+                              </section>
+                            )
+                          })}
+                        </div>
+                      </HoverCardContent>
+                    )}
+                  </HoverCard>
+
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          className={hasText ? actionStrong : actionBase}
+                          disabled={!hasText || disabled}
+                          onClick={() => onInsert(file)}
+                          aria-label="Insérer le texte extrait dans l'éditeur"
+                        >
+                          <FileInput className="size-4" />
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">
+                      Insérer le texte VLM dans l'éditeur
+                    </TooltipContent>
+                  </Tooltip>
+
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className={actionDestructive}
+                        disabled={disabled}
+                        onClick={() => onFilesChange(files.filter((_, i) => i !== index))}
+                        aria-label={`Retirer ${file.name}`}
+                      >
+                        <X className="size-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">Retirer le document</TooltipContent>
+                  </Tooltip>
+                </div>
+              </div>
+            )
+          })}
         </div>
       )}
 
       {/* Zone de dépôt, toujours visible pour permettre d'ajouter d'autres fichiers */}
       <label
         htmlFor="files-upload-inline"
-        className="flex cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed border-primary bg-primary/5 px-4 py-3 text-sm transition-colors hover:bg-primary/10"
+        className={`flex ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"} items-center gap-3 rounded-lg border-2 border-dashed border-primary bg-primary/5 px-4 py-3 text-sm transition-colors hover:bg-primary/10`}
       >
         <FileUp className="h-5 w-5 shrink-0 text-primary" />
         <span className="text-foreground">
@@ -166,16 +391,13 @@ export function UploadDocument({
           type="file"
           accept="application/pdf,.pdf,image/*"
           multiple
+          disabled={disabled}
           className="hidden"
           onChange={(e) => {
             const picked = Array.from(e.target.files ?? [])
             if (picked.length === 0) return
             onFilesChange([...files, ...picked])
-            // Lance l'analyse de qualité (mini console) pour chaque fichier
-            // fraîchement importé — indépendamment de l'ajout à la liste des
-            // fichiers ci-dessus, pour ne jamais bloquer l'import si
-            // l'analyse échoue.
-            picked.forEach((file) => onFilePicked?.(file))
+            // Import seul : analyse VLM et qualité uniquement sur clic.
             // Permet de réimporter un fichier du même nom juste après
             // l'avoir retiré (sinon le navigateur ignore l'événement
             // "change" si la sélection est identique à la précédente).

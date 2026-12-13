@@ -12,6 +12,8 @@ export interface ApiCategorie {
   description: string | null
   slug: string | null
   couleur: string | null
+  parent_id?: number | null
+  textes_concernes: number
   sous_categories: ApiCategorie[]
 }
 
@@ -22,6 +24,8 @@ export interface CategoryRow {
   description: string
   color: string
   depth: number
+  parentId: number | null
+  textesConcernes: number
 }
 
 // ---------- Schéma Zod ----------
@@ -61,6 +65,8 @@ export function flattenCategories(
       description: c.description ?? "—",
       color: c.couleur ?? "#0E7490",
       depth,
+      parentId: c.parent_id ?? null,
+      textesConcernes: c.textes_concernes ?? 0,
     })
     if (c.sous_categories?.length) {
       result.push(...flattenCategories(c.sous_categories, depth + 1))

@@ -181,7 +181,7 @@ export function LoginForm({
         description: "Bienvenue sur votre espace TEXDOU.",
       })
 
-      navigate("/douane/backoffice", { replace: true })
+      navigate("/douane/backoffice/apercu", { replace: true })
     },
 
     onError: (err) => {

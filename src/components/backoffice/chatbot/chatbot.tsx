@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import type { ChangeEvent, KeyboardEvent } from "react"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { Info } from "lucide-react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { llmQuotaApi } from "@/api/llm-quota"
 import { updateConversationRequest } from "@/api/api"
 import { useChatbotHeaderStore } from "../store/useChatbotHeaderStore"
 import { useKnowledgeBaseStore } from "./store/useKnowledgeBaseStore"
@@ -25,6 +27,7 @@ import { HistorySheet, SettingsSheet } from "./chat-panels"
 
 interface ChatPanelProps {
   activeId: number | null
+  isRegressed: boolean
   onConversationCreated: (id: number) => void
   onOpenSidebar: () => void
   onOpenHistory: () => void
@@ -33,6 +36,7 @@ interface ChatPanelProps {
 
 function ChatPanel({
   activeId,
+  isRegressed,
   onConversationCreated,
   onOpenSidebar,
   onOpenHistory,
@@ -56,6 +60,7 @@ function ChatPanel({
 
   const createConversation = useCreateConversation()
   const sendMessage = useSendMessage()
+  const queryClient = useQueryClient()
 
   // Base de connaissance sélectionnée dans le Sheet "Connaissance" du
   // SiteHeader (KnowledgeSheet). Les ids des textes cochés sont envoyés avec
@@ -129,9 +134,23 @@ function ChatPanel({
         // Déclenche l'animation de frappe sur le message assistant qui vient
         // d'arriver plutôt que de l'afficher d'un seul coup.
         setAnimatingId(result.assistant_message.id)
-      } catch {
-        setError("Une erreur s'est produite. Veuillez réessayer.")
+      } catch (err) {
+        // FastAPI fournit une explication précise dans response.data.detail.
+        // Conserver la question dans le champ de saisie pour pouvoir réessayer.
+        const detail = (err as { response?: { data?: { detail?: unknown } } })
+          ?.response?.data?.detail
+        setError(
+          typeof detail === "string" && detail.trim()
+            ? detail
+            : "Une erreur s'est produite. Veuillez réessayer."
+        )
+        setInput(text)
       } finally {
+        // La génération vient de consommer
+        // des tokens. Rafraîchir le quota même si l'envoi a échoué après
+        // comptabilisation : la notification de régression suit le serveur
+        // sans nécessiter de rechargement de la page.
+        void queryClient.invalidateQueries({ queryKey: ["llm-quota-me"] })
         if (wasWithoutConversation) setIsStartingConversation(false)
         inputRef.current?.focus()
       }
@@ -144,6 +163,7 @@ function ChatPanel({
       sendMessage,
       onConversationCreated,
       baseIds,
+      queryClient,
     ]
   )
 
@@ -229,20 +249,46 @@ function ChatPanel({
           />
         </CardContent>
         <CardFooter>
-          <div className="mx-auto flex w-full shrink-0 px-2 sm:px-4 sm:py-4 sm:pb-6">
-            <ChatComposer
-              value={input}
-              onChange={handleInputChange}
-              onKeyDown={handleKey}
-              onSend={() => void handleSendClick()}
-              disabled={typing || isStartingConversation}
-              hasMessages={hasMessages}
-              selectedModel={selectedModel}
-              onSelectModel={setSelectedModel}
-              selectedEffort={selectedEffort}
-              onSelectEffort={setSelectedEffort}
-              inputRef={inputRef}
-            />
+          <div className="mx-auto flex w-full shrink-0 flex-col px-2 sm:px-4 sm:py-4 sm:pb-6">
+            {/* Même largeur maximale que ChatComposer, selon la présence de messages. */}
+            <div
+              className={`mx-auto flex w-full flex-col gap-2.5 ${
+                !hasMessages ? "max-w-[47.5rem]" : "max-w-[50rem]"
+              }`}
+            >
+              {isRegressed && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="relative flex w-full items-start gap-3 overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-primary/[0.04] to-background px-3.5 py-3 text-xs text-muted-foreground shadow-sm sm:px-4"
+                >
+                  {/* <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 w-0.5 bg-primary/60"
+                  /> */}
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
+                    <Info aria-hidden="true" className="size-3.5" />
+                  </span>
+                  <p className="min-w-0 self-center leading-relaxed">
+                    <span className="font-semibold text-foreground">Modèle standard actif.</span>{" "}
+                    Pour accéder à des modèles plus performants, veuillez souscrire un abonnement.
+                  </p>
+                </div>
+              )}
+              <ChatComposer
+                value={input}
+                onChange={handleInputChange}
+                onKeyDown={handleKey}
+                onSend={() => void handleSendClick()}
+                disabled={typing || isStartingConversation}
+                hasMessages={hasMessages}
+                selectedModel={selectedModel}
+                onSelectModel={setSelectedModel}
+                selectedEffort={selectedEffort}
+                onSelectEffort={setSelectedEffort}
+                inputRef={inputRef}
+              />
+            </div>
           </div>
         </CardFooter>
       </Card>
@@ -271,8 +317,8 @@ export const Chatbot = () => {
     },
   })
 
-  // Simulation : pas d'endpoint backend pour le total de tokens consommés.
-  const totalTokensUsed = 87_432
+  const { data: quota } = useQuery({ queryKey: ["llm-quota-me"], queryFn: llmQuotaApi.me })
+  const totalTokensUsed = quota?.tokens_used ?? 0
 
   const handleNew = (): void => {
     setActiveId(null)
@@ -298,6 +344,7 @@ export const Chatbot = () => {
       <style>{SHIMMER_STYLE}</style>
       <ChatPanel
         activeId={activeId}
+        isRegressed={quota?.regressed ?? false}
         onConversationCreated={setActiveId}
         onOpenSidebar={() => setSidebarOpen(true)}
         onOpenHistory={() => setHistoryOpen(true)}
@@ -318,6 +365,7 @@ export const Chatbot = () => {
         open={sidebarOpen}
         onOpenChange={setSidebarOpen}
         totalTokensUsed={totalTokensUsed}
+        thresholdTokens={quota?.threshold_tokens ?? 0}
       />
     </div>
   )

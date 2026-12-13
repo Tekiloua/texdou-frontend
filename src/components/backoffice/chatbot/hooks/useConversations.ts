@@ -124,10 +124,12 @@ export function useSendMessage() {
     mutationFn: ({
       conversationId,
       contenu,
+      texteIds,
     }: {
       conversationId: number
       contenu: string
-    }) => sendMessageRequest(conversationId, contenu),
+      texteIds?: number[]
+    }) => sendMessageRequest(conversationId, contenu, texteIds),
     // Affiche le message de l'utilisateur tout de suite, avant même la
     // réponse du serveur, pendant que l'assistant "réfléchit".
     onMutate: async ({ conversationId, contenu }) => {

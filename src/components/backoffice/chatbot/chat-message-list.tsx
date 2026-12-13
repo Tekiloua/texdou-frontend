@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { RefObject } from "react"
-import { Bot, Check, Copy, Loader2, Sparkles } from "lucide-react"
+import { Check, Copy, Loader2, Sparkles } from "lucide-react"
+import { ChatbotIcon } from "./ChatbotIcon"
 import MarkdownIt from "markdown-it"
 import DOMPurify from "dompurify"
 import type { MessageRecord } from "@/api/api"
@@ -71,8 +72,8 @@ function ReasoningIndicator() {
 
   return (
     <div className="mb-3 flex items-end gap-2">
-      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary">
-        <Bot size={14} className="text-primary-foreground" />
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10">
+        <ChatbotIcon className="size-7 text-primary" />
       </div>
       <div className="flex items-center gap-2 rounded-2xl rounded-tl-sm border bg-card px-4 py-3">
         <Sparkles size={13} className="shrink-0 animate-pulse text-primary" />
@@ -112,6 +113,93 @@ markdownRenderer.renderer.rules.link_open = (
   return defaultLinkRender(tokens, idx, options, env, self)
 }
 
+// Coloration ciblée des références juridiques, sans modifier le texte du LLM.
+// Les documents suivent la couleur primaire du thème, les références d'articles
+// la couleur secondaire de visualisation (--chart-3), définie par les thèmes.
+// On travaille sur les tokens Markdown (pas sur le HTML) pour ne pas altérer
+// les liens, les blocs de code, ni la sanitisation DOMPurify.
+const DOCUMENT_REFERENCE_RE = /\b(?:code\s+des\s+douanes|(?:décret|arrêté|loi|ordonnance|décision|circulaire|instruction|avis|note(?:\s+de\s+service)?|règlement)\s+n\s*[°ºo]\s*[\p{L}\p{N}][\p{L}\p{N}./_\-]*(?:\s+du\s+\d{1,2}\s+[\p{L}]+\s+\d{4})?)/giu
+const ARTICLE_REFERENCE_RE = /\b(?:articles?\s+(?:L\.?\s*|R\.?\s*|D\.?\s*)?\d+(?:[\-./]\d+)*(?:\s*(?:à|et|,|au)\s*(?:articles?\s+)?(?:L\.?\s*|R\.?\s*|D\.?\s*)?\d+(?:[\-./]\d+)*)*|chapitre\s+(?:[IVXLCDM]+|\d+)|section\s+\d+)\b/giu
+const SOURCE_HEADING_RE = /^(?:sources?(?:\s+(?:juridiques|consultées|utilisées|documentaires))?|références?(?:\s+(?:juridiques|documentaires))?)\s*:?$/iu
+
+type HighlightKind = "document" | "source"
+
+function colorizeLegalText(content: string, sourceList = false): string {
+  // markdown-it fournit déjà l'échappement HTML ; ne jamais injecter le texte
+  // du modèle brut dans une balise.
+  const escape = markdownRenderer.utils.escapeHtml
+  if (!content.trim()) return escape(content)
+
+  // Dans une liste explicitement intitulée « Sources » / « Références »,
+  // chaque entrée est une référence. Les liens conservent leur comportement.
+  if (sourceList) {
+    return `<span class="texdou-source-ref">${escape(content)}</span>`
+  }
+
+  const matches: { start: number; end: number; kind: HighlightKind }[] = []
+  for (const [regex, kind] of [
+    [DOCUMENT_REFERENCE_RE, "document"],
+    [ARTICLE_REFERENCE_RE, "source"],
+  ] as const) {
+    regex.lastIndex = 0
+    for (const match of content.matchAll(regex)) {
+      matches.push({ start: match.index, end: match.index + match[0].length, kind })
+    }
+  }
+  if (matches.length === 0) return escape(content)
+
+  matches.sort((a, b) => a.start - b.start || b.end - a.end)
+  let cursor = 0
+  let html = ""
+  for (const match of matches) {
+    if (match.start < cursor) continue
+    html += escape(content.slice(cursor, match.start))
+    const cssClass = match.kind === "document" ? "texdou-document-ref" : "texdou-source-ref"
+    html += `<span class="${cssClass}">${escape(content.slice(match.start, match.end))}</span>`
+    cursor = match.end
+  }
+  return html + escape(content.slice(cursor))
+}
+
+// Marquer uniquement les entrées de liste sous un titre « Sources » ou
+// « Références ». Ne pas colorer des paragraphes explicatifs entiers.
+markdownRenderer.core.ruler.push("texdou-source-list", (state) => {
+  let sourceHeadingLevel: number | null = null
+  let listDepth = 0
+  for (let i = 0; i < state.tokens.length; i++) {
+    const token = state.tokens[i]
+    if (token.type === "heading_open") {
+      const level = Number(token.tag.slice(1))
+      if (sourceHeadingLevel !== null && level <= sourceHeadingLevel) {
+        sourceHeadingLevel = null
+      }
+      const title = state.tokens[i + 1]
+      if (title?.type === "inline" && SOURCE_HEADING_RE.test(title.content.replace(/[*_`]/g, "").trim())) {
+        sourceHeadingLevel = level
+      }
+    }
+    // Certains modèles écrivent « **Sources :** » comme un simple paragraphe.
+    if (token.type === "paragraph_open") {
+      const label = state.tokens[i + 1]
+      if (label?.type === "inline" && SOURCE_HEADING_RE.test(label.content.replace(/[*_`]/g, "").trim())) {
+        sourceHeadingLevel = 7 // actif pour les listes suivantes, jusqu'au prochain titre
+      }
+    }
+    if (token.type === "bullet_list_open" || token.type === "ordered_list_open") listDepth++
+    if (token.type === "bullet_list_close" || token.type === "ordered_list_close") listDepth--
+    if (token.type === "inline" && sourceHeadingLevel !== null && listDepth > 0) {
+      for (const child of token.children ?? []) {
+        if (child.type === "text") {
+          child.meta = { ...child.meta, texdouSourceList: true }
+        }
+      }
+    }
+  }
+})
+
+markdownRenderer.renderer.rules.text = (tokens, idx) =>
+  colorizeLegalText(tokens[idx].content, tokens[idx].meta?.texdouSourceList === true)
+
 function MarkdownContent({ text }: { text: string }) {
   const html = useMemo(() => {
     const rawHtml = markdownRenderer.render(text)
@@ -120,7 +208,7 @@ function MarkdownContent({ text }: { text: string }) {
 
   return (
     <div
-      className="markdown-content space-y-2 text-sm leading-relaxed break-words text-card-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/40 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_blockquote]:italic [&_code]:rounded [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[13px] [&_em]:italic [&_h1]:text-base [&_h1]:font-bold [&_h2]:text-[15px] [&_h2]:font-bold [&_h3]:text-sm [&_h3]:font-semibold [&_hr]:my-3 [&_hr]:border-border [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-5 [&_p]:mb-2 [&_p:last-child]:mb-0 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_strong]:font-semibold [&_table]:w-full [&_table]:border-collapse [&_table]:text-xs [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:bg-muted [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5"
+      className="markdown-content min-w-0 space-y-3 break-words text-[13.5px] leading-[1.75] text-card-foreground sm:text-sm [&_.texdou-document-ref]:font-semibold [&_.texdou-document-ref]:text-primary [&_.texdou-source-ref]:font-semibold [&_.texdou-source-ref]:text-[color:var(--chart-3)] [&_a]:font-medium [&_a]:text-primary [&_a]:underline [&_a]:decoration-primary/35 [&_a]:underline-offset-[3px] [&_a:hover]:decoration-primary [&_blockquote]:my-3 [&_blockquote]:border-l-[3px] [&_blockquote]:border-primary/45 [&_blockquote]:bg-muted/40 [&_blockquote]:py-2 [&_blockquote]:pl-3 [&_blockquote]:pr-2 [&_blockquote]:text-muted-foreground [&_code]:rounded-md [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.9em] [&_em]:italic [&_h1]:mb-2 [&_h1]:mt-4 [&_h1]:text-lg [&_h1]:font-bold [&_h1]:tracking-tight [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-base [&_h2]:font-bold [&_h2]:tracking-tight [&_h3]:mb-1.5 [&_h3]:mt-3 [&_h3]:text-sm [&_h3]:font-semibold [&_hr]:my-4 [&_hr]:border-border/70 [&_li]:pl-0.5 [&_li]:leading-relaxed [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:border [&_pre]:border-border/70 [&_pre]:bg-muted/60 [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-xs [&_strong]:font-semibold [&_table]:my-3 [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto [&_table]:text-xs [&_td]:border [&_td]:border-border/70 [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:border-border/70 [&_th]:bg-muted/70 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   )
@@ -150,19 +238,19 @@ function TypewriterText({ text, onDone }: TypewriterTextProps) {
     // longs ne prennent pas une éternité à s'afficher.
     const step = Math.max(1, Math.round(text.length / 72))
     const id = setInterval(() => {
-      setCount((c) => {
-        const next = c + step
-        if (next >= text.length) {
-          clearInterval(id)
-          onDoneRef.current?.()
-          return text.length
-        }
-        return next
-      })
+      // Ne déclenche aucun callback parent dans l'updater React.
+      setCount((c) => Math.min(c + step, text.length))
     }, 100)
 
     return () => clearInterval(id)
   }, [text])
+
+  // Les callbacks parent ne doivent être invoqués qu'après le rendu React.
+  useEffect(() => {
+    if (text.length > 0 && count >= text.length) {
+      onDoneRef.current?.()
+    }
+  }, [count, text])
 
   const isTyping = count < text.length
 
@@ -229,8 +317,8 @@ function MessageBubble({
       className={`mb-3 flex items-end gap-2 ${isUser ? "flex-row-reverse" : "flex-row"}`}
     >
       {!isUser && (
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary">
-          <Bot size={14} className="text-primary-foreground" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10">
+          <ChatbotIcon className="size-7 text-primary" />
         </div>
       )}
       <div className="flex max-w-[85%] flex-col gap-0.5 sm:max-w-[78%]">
@@ -273,9 +361,8 @@ interface WelcomeScreenProps {
 function WelcomeScreen({ onSend: _onSend }: WelcomeScreenProps) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-4 py-4 text-center sm:px-6 sm:py-6">
-      <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary sm:h-16 sm:w-16">
-        <Bot size={24} className="text-primary-foreground sm:hidden" />
-        <Bot size={28} className="hidden text-primary-foreground sm:block" />
+      <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/15 bg-primary/10 sm:h-16 sm:w-16">
+        <ChatbotIcon className="size-10 text-primary sm:size-12" />
       </div>
       <h2 className="mb-1 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
         Comment puis-je vous aider ?
@@ -296,9 +383,8 @@ function BigLoader() {
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center sm:px-6 sm:py-12">
       <div className="relative flex h-16 w-16 items-center justify-center sm:h-20 sm:w-20">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-2xl bg-primary opacity-40" />
-        <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-primary sm:h-16 sm:w-16">
-          <Bot size={28} className="text-primary-foreground sm:hidden" />
-          <Bot size={32} className="hidden text-primary-foreground sm:block" />
+        <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/15 bg-primary/10 sm:h-16 sm:w-16">
+          <ChatbotIcon className="size-11 text-primary sm:size-12" />
         </div>
       </div>
       <div>

@@ -16,7 +16,7 @@ import {
   SearchX,
   Trash2,
 } from "lucide-react"
-import type { Article, Chapitre, Titre } from "./types/code-douane-types"
+import type { Article, Chapitre, SectionDouane, Titre } from "./types/code-douane-types"
 import { BTN_OUTLINE, BTN_PRIMARY, INPUT } from "./form-styles"
 import { ArticleIndexDialog } from "./article-index-dialog"
 
@@ -28,7 +28,10 @@ interface Props {
   onAddChapitre: (titreId?: number) => void
   onEditChapitre: (c: Chapitre, titreId: number) => void
   onDeleteChapitre: (c: Chapitre) => void
-  onAddArticle: (chapitreId?: number) => void
+  onAddSection: (chapitreId?: number) => void
+  onEditSection: (section: SectionDouane) => void
+  onDeleteSection: (section: SectionDouane) => void
+  onAddArticle: (chapitreId?: number, sectionId?: number | null) => void
   onEditArticle: (a: Article, chapitreId: number) => void
   onDeleteArticle: (a: Article, chapitreId: number) => void
 }
@@ -52,10 +55,13 @@ function filterTitres(titres: Titre[], query: string): Titre[] {
       if (has(t.titre, t.numero)) return t
       const chapitres = t.chapitres.flatMap((c) => {
         if (has(c.titre, c.numero)) return [c]
-        const articles = c.articles.filter((a) =>
-          has(a.titre, a.numero, a.contenu)
-        )
-        return articles.length > 0 ? [{ ...c, articles }] : []
+        const articles = c.articles.filter(a=>has(a.titre,a.numero,a.contenu))
+        const sections = c.sections.flatMap(sec => {
+          if (has(sec.titre,sec.numero)) return [sec]
+          const matches=sec.articles.filter(a=>has(a.titre,a.numero,a.contenu))
+          return matches.length ? [{...sec,articles:matches}]:[]
+        })
+        return articles.length || sections.length ? [{...c,articles,sections}] : []
       })
       return { ...t, chapitres }
     })
@@ -71,6 +77,9 @@ export const CodeDouanesListCard = ({
   onAddChapitre,
   onEditChapitre,
   onDeleteChapitre,
+  onAddSection,
+  onEditSection,
+  onDeleteSection,
   onAddArticle,
   onEditArticle,
   onDeleteArticle,
@@ -85,6 +94,7 @@ export const CodeDouanesListCard = ({
     titre?: Titre
     chapitre?: Chapitre
     article?: Article
+    section?: SectionDouane
   }>({ open: false })
 
   // Articles dont le contenu est déplié (repliés par défaut)
@@ -114,7 +124,7 @@ export const CodeDouanesListCard = ({
       q
         ? new Set(
             filterTitres(titres, q).flatMap((t) =>
-              t.chapitres.flatMap((c) => c.articles.map((a) => `a-${a.id}`))
+              t.chapitres.flatMap((c) => [...c.articles, ...c.sections.flatMap(s=>s.articles)].map((a) => `a-${a.id}`))
             )
           )
         : new Set()
@@ -167,6 +177,7 @@ export const CodeDouanesListCard = ({
           >
             <Plus /> Article
           </Button>
+          <Button variant="outline" className={BTN_OUTLINE} onClick={() => onAddSection()}><Plus /> Section</Button>
           <Button
             variant="outline"
             className={BTN_OUTLINE}
@@ -258,6 +269,97 @@ export const CodeDouanesListCard = ({
                   {t.chapitres.map((c) => {
                     const cKey = `c-${c.id}`
                     const cOpen = !collapsed.has(cKey)
+                    const renderArticles = (articles: Article[], section?: SectionDouane) => (
+                      <>
+                        {articles.map((a) => {
+                          const aKey = `a-${a.id}`
+                          // Contenu replié par défaut ; déplié à la validation d'une recherche
+                          const aOpen = expanded.has(aKey)
+                          return (
+                            <div
+                              key={a.id}
+                              className="px-4 py-1.5 transition-colors hover:bg-muted/40"
+                            >
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleArticle(aKey)}
+                                  className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                                  aria-expanded={aOpen}
+                                >
+                                  {aOpen ? (
+                                    <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+                                  ) : (
+                                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                                  )}
+                                  <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+                                  <span className="truncate text-[13px] font-normal">
+                                    <span className="font-medium">
+                                      Article {a.numero}
+                                    </span>
+                                    {/* <span className="text-muted-foreground">
+                                      {" — "}
+                                      {a.titre}
+                                    </span> */}
+                                  </span>
+                                </button>
+                                {a.indexed === false && (
+                                  <Badge
+                                    variant="outline"
+                                    className="shrink-0 text-[10px] font-normal text-muted-foreground"
+                                  >
+                                    Non indexé
+                                  </Badge>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className={ICON_BTN}
+                                  title="Indexer l'article"
+                                  aria-label="Indexer l'article"
+                                  onClick={() =>
+                                    setIndexTarget({
+                                      open: true,
+                                      titre: t,
+                                      chapitre: c,
+                                      article: a,
+                                      section: section,
+                                    })
+                                  }
+                                >
+                                  <Database />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className={ICON_BTN}
+                                  title="Modifier l'article"
+                                  aria-label="Modifier l'article"
+                                  onClick={() => onEditArticle(a, c.id)}
+                                >
+                                  <Pencil />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className={ICON_BTN_DANGER}
+                                  title="Supprimer l'article"
+                                  aria-label="Supprimer l'article"
+                                  onClick={() => onDeleteArticle(a, c.id)}
+                                >
+                                  <Trash2 />
+                                </Button>
+                              </div>
+                              {aOpen && (
+                                <p className="mt-1 mb-1 ml-10 text-[13px] leading-relaxed whitespace-pre-line text-muted-foreground">
+                                  {a.contenu}
+                                </p>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </>
+                    )
                     return (
                       <div
                         key={c.id}
@@ -284,16 +386,17 @@ export const CodeDouanesListCard = ({
                               {c.titre}
                             </span>
                             <Badge variant="secondary" className="ml-1">
-                              {plural(c.articles.length, "article")}
+                              {plural(c.articles.length + c.sections.reduce((n,s)=>n+s.articles.length,0), "article")}
                             </Badge>
                           </button>
+                          <Button variant="ghost" size="icon" className={ICON_BTN} title="Ajouter une section" aria-label="Ajouter une section" onClick={() => onAddSection(c.id)}><Plus /></Button>
                           <Button
                             variant="ghost"
                             size="icon"
                             className={ICON_BTN}
                             title="Ajouter un article"
                             aria-label="Ajouter un article"
-                            onClick={() => onAddArticle(c.id)}
+                            onClick={() => onAddArticle(c.id, null)}
                           >
                             <Plus />
                           </Button>
@@ -327,93 +430,26 @@ export const CodeDouanesListCard = ({
                                 {c.description}
                               </p>
                             )}
-                            {c.articles.map((a) => {
-                              const aKey = `a-${a.id}`
-                              // Contenu replié par défaut ; déplié à la validation d'une recherche
-                              const aOpen = expanded.has(aKey)
-                              return (
-                                <div
-                                  key={a.id}
-                                  className="px-4 py-1.5 transition-colors hover:bg-muted/40"
-                                >
-                                  <div className="flex items-center gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleArticle(aKey)}
-                                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-                                      aria-expanded={aOpen}
-                                    >
-                                      {aOpen ? (
-                                        <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-                                      ) : (
-                                        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
-                                      )}
-                                      <FileText className="size-3.5 shrink-0 text-muted-foreground" />
-                                      <span className="truncate text-[13px] font-normal">
-                                        <span className="font-medium">
-                                          Article {a.numero}
-                                        </span>
-                                        {/* <span className="text-muted-foreground">
-                                          {" — "}
-                                          {a.titre}
-                                        </span> */}
-                                      </span>
-                                    </button>
-                                    {a.indexed === false && (
-                                      <Badge
-                                        variant="outline"
-                                        className="shrink-0 text-[10px] font-normal text-muted-foreground"
-                                      >
-                                        Non indexé
-                                      </Badge>
-                                    )}
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className={ICON_BTN}
-                                      title="Indexer l'article"
-                                      aria-label="Indexer l'article"
-                                      onClick={() =>
-                                        setIndexTarget({
-                                          open: true,
-                                          titre: t,
-                                          chapitre: c,
-                                          article: a,
-                                        })
-                                      }
-                                    >
-                                      <Database />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className={ICON_BTN}
-                                      title="Modifier l'article"
-                                      aria-label="Modifier l'article"
-                                      onClick={() => onEditArticle(a, c.id)}
-                                    >
-                                      <Pencil />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className={ICON_BTN_DANGER}
-                                      title="Supprimer l'article"
-                                      aria-label="Supprimer l'article"
-                                      onClick={() => onDeleteArticle(a, c.id)}
-                                    >
-                                      <Trash2 />
-                                    </Button>
-                                  </div>
-                                  {aOpen && (
-                                    <p className="mt-1 mb-1 ml-10 text-[13px] leading-relaxed whitespace-pre-line text-muted-foreground">
-                                      {a.contenu}
-                                    </p>
-                                  )}
+                            {renderArticles(c.articles)}
+                            {c.sections.map(sec=>{
+                              const secKey=`s-${sec.id}`
+                              const secOpen=!collapsed.has(secKey)
+                              return <div key={sec.id} className="ml-5 border-l-2 border-primary/25">
+                                <div className="flex items-center gap-1 bg-primary/5 px-3 py-2">
+                                  <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={()=>toggle(secKey)} aria-expanded={secOpen}>
+                                    {secOpen?<ChevronDown className="size-4"/>:<ChevronRight className="size-4"/>}
+                                    <BookOpen className="size-4 text-primary"/>
+                                    <span className="truncate text-sm font-medium">SECTION {sec.numero} : {sec.titre}</span>
+                                    <Badge variant="outline">{plural(sec.articles.length,"article")}</Badge>
+                                  </button>
+                                  <Button variant="ghost" size="icon" className={ICON_BTN} title="Ajouter un article dans la section" aria-label="Ajouter un article dans la section" onClick={()=>onAddArticle(c.id,sec.id)}><Plus/></Button>
+                                  <Button variant="ghost" size="icon" className={ICON_BTN} title="Modifier la section" aria-label="Modifier la section" onClick={()=>onEditSection(sec)}><Pencil/></Button>
+                                  <Button variant="ghost" size="icon" className={ICON_BTN_DANGER} title="Supprimer la section" aria-label="Supprimer la section" onClick={()=>onDeleteSection(sec)}><Trash2/></Button>
                                 </div>
-                              )
+                                {secOpen && <div className="pl-3">{sec.description && <p className="px-3 py-2 text-xs text-muted-foreground">{sec.description}</p>}{renderArticles(sec.articles, sec)}{sec.articles.length===0 && <p className="p-3 text-xs text-muted-foreground">Aucun article dans cette section.</p>}</div>}
+                              </div>
                             })}
-                            {c.articles.length === 0 && (
+                            {c.articles.length === 0 && c.sections.length === 0 && (
                               <p className="px-4 py-5 text-center text-sm text-muted-foreground">
                                 Aucun article dans ce chapitre.
                               </p>
@@ -454,6 +490,7 @@ export const CodeDouanesListCard = ({
         titre={indexTarget.titre}
         chapitre={indexTarget.chapitre}
         article={indexTarget.article}
+        section={indexTarget.section}
       />
     </Card>
   )

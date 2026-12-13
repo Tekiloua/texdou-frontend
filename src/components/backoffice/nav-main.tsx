@@ -5,7 +5,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { useAuthStore } from "@/store/useAuthStore"
+import { useAccess } from "@/hooks/use-access"
 import { Link, useLocation } from "react-router"
 
 export function NavMain({
@@ -15,18 +15,20 @@ export function NavMain({
     title: string
     url: string
     icon?: React.ReactNode
+    /** Clé de la matrice d'accès (ex. "page:users"). */
+    accessKey?: string
+    /** Rôles par défaut tant que la matrice n'est pas chargée. */
     roles?: readonly string[]
   }[]
 }) {
   const location = useLocation()
-  const { user } = useAuthStore()
-  const role = user?.role || "unknown"
+  const { canAccess } = useAccess()
   return (
     <SidebarGroup>
       <SidebarGroupContent className="flex flex-col gap-2">
         <SidebarMenu>
           {items
-            .filter((item) => item.roles?.includes(role))
+            .filter((item) => canAccess(item.accessKey))
             .map((item) => (
               <SidebarMenuItem key={item.url}>
                 <SidebarMenuButton

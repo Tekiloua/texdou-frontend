@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import type { CategorieFilter, DateFilter, RagFilter, SortOrder } from "./textes-section"
+import type { CategorieFilter, DateFilter, RagFilter, SortOrder, StatutFilter, ThemeFilter } from "./textes-section"
 import { useAuthStore } from "@/store/useAuthStore"
 
 // Classes partagées : champs et boutons bien visibles (tokens shadcn)
@@ -33,6 +33,12 @@ export function TextesFiltre({
   categorieFilter,
   onCategorieFilterChange,
   categorieOptions,
+  statutFilter,
+  onStatutFilterChange,
+  statutOptions,
+  themeFilter,
+  onThemeFilterChange,
+  themeOptions,
   ragFilter,
   onRagFilterChange,
   onResetFilters,
@@ -51,6 +57,12 @@ export function TextesFiltre({
   categorieFilter: CategorieFilter
   onCategorieFilterChange: (value: CategorieFilter) => void
   categorieOptions: string[]
+  statutFilter: StatutFilter
+  onStatutFilterChange: (value: StatutFilter) => void
+  statutOptions: string[]
+  themeFilter: ThemeFilter
+  onThemeFilterChange: (value: ThemeFilter) => void
+  themeOptions: string[]
   ragFilter: RagFilter
   onRagFilterChange: (value: RagFilter) => void
   onResetFilters: () => void
@@ -67,7 +79,7 @@ export function TextesFiltre({
   return (
     <>
       {/* Filters */}
-      <div className="flex flex-col gap-3 px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 px-4 py-4 lg:px-6">
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Select
@@ -130,6 +142,30 @@ export function TextesFiltre({
               </SelectContent>
             </Select>
 
+            <Select value={statutFilter} onValueChange={(v) => onStatutFilterChange(v as StatutFilter)}>
+              <SelectTrigger aria-label="Filtrer par statut" className={`h-9 w-44 text-sm ${INPUT}`}>
+                <SelectValue placeholder="Tous les statuts" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tous">Tous les statuts</SelectItem>
+                {statutOptions.map((statut) => (
+                  <SelectItem key={statut} value={statut}>{statut}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={themeFilter} onValueChange={(v) => onThemeFilterChange(v as ThemeFilter)}>
+              <SelectTrigger aria-label="Filtrer par thème" className={`h-9 w-44 text-sm ${INPUT}`}>
+                <SelectValue placeholder="Tous les thèmes" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tous">Tous les thèmes</SelectItem>
+                {themeOptions.map((theme) => (
+                  <SelectItem key={theme} value={theme}>{theme}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
             {canFilterRag && (
               <Select
                 value={ragFilter}
@@ -187,7 +223,7 @@ export function TextesFiltre({
           </div>
         </div>
 
-        <div className="relative w-full sm:w-64">
+        <div className="relative w-full sm:max-w-sm">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}

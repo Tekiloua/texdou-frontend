@@ -208,8 +208,8 @@ export const TexteDouaniere = () => {
     isLoading: isLoadingTextes,
     error: errorFetchTextes,
   } = useQuery<TexteType[]>({
-    queryKey: user?.role != "normal" ? ["textes"] : ["textes-publics"],
-    queryFn: user?.role != "normal" ? fetchTextes : fetchTextesPublics,
+    queryKey: user?.role && user.role !== "normal" ? ["textes"] : ["textes-publics"],
+    queryFn: user?.role && user.role !== "normal" ? fetchTextes : fetchTextesPublics,
   })
 
   const nbDocInPage = 6

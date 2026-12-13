@@ -81,7 +81,7 @@ export const CategoryFormCard = ({ flatRows }: CategoryFormCardProps) => {
   }
 
   return (
-    <Card className="h-fit lg:sticky lg:top-0 lg:col-span-1">
+    <Card className="h-fit w-full shadow-none">
       <CardHeader>
         <CardTitle className="text-base">Ajouter une catégorie</CardTitle>
         <CardDescription>

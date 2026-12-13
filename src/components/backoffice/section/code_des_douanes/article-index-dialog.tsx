@@ -16,7 +16,7 @@ import {
   getApiErrorMessage,
   indexArticleRequest,
 } from "@/api/code_douane" // ← adapter au chemin réel (dossier api/)
-import type { Article, Chapitre, Titre } from "./types/code-douane-types"
+import type { Article, Chapitre, SectionDouane, Titre } from "./types/code-douane-types"
 import { BTN_OUTLINE, BTN_PRIMARY } from "./form-styles"
 
 interface Props {
@@ -25,6 +25,7 @@ interface Props {
   titre?: Titre
   chapitre?: Chapitre
   article?: Article
+  section?: SectionDouane
 }
 
 type Status = "idle" | "running" | "done" | "error"
@@ -34,7 +35,7 @@ type Line = { kind: "cmd" | "info" | "ok" | "error"; text: string }
 const STEP_DELAY = 700
 
 /**
- * Dialog de (ré)indexation d'un article : 1 article = 1 chunk.
+ * Dialog de (ré)indexation d'un article : 1 article = exactement 1 chunk.
  * L'appel API réel (POST /code-douanes/articles/{id}/index) part au clic sur
  * "Réindexer" ; les lignes du terminal défilent pendant ce temps, et la ligne
  * finale (succès ou erreur) n'apparaît qu'une fois la réponse du serveur reçue.
@@ -45,6 +46,7 @@ export const ArticleIndexDialog = ({
   titre,
   chapitre,
   article,
+  section,
 }: Props) => {
   const queryClient = useQueryClient()
   const [status, setStatus] = useState<Status>("idle")
@@ -54,7 +56,7 @@ export const ArticleIndexDialog = ({
 
   const prefix =
     titre && chapitre && article
-      ? `Titre ${titre.numero} — ${titre.titre} > Chapitre ${chapitre.numero} — ${chapitre.titre} > Article ${article.numero}${article.titre ? ` — ${article.titre}` : ""}`
+      ? `Titre ${titre.numero} — ${titre.titre} > Chapitre ${chapitre.numero} — ${chapitre.titre} > ${section ? `Section ${section.numero} — ${section.titre} > ` : ""}Article ${article.numero}${article.titre ? ` — ${article.titre}` : ""}`
       : ""
   const chunkText = article ? `${prefix}\n\n${article.contenu}` : ""
   const tokens = Math.ceil(chunkText.length / 4)
@@ -63,10 +65,10 @@ export const ArticleIndexDialog = ({
   const steps: Line[] = article
     ? [
         { kind: "cmd", text: `$ index --article ${article.numero} --mode reindex` },
-        { kind: "info", text: "› Construction du chunk (1 article = 1 chunk)…" },
-        { kind: "info", text: "› Ajout du préfixe hiérarchique (Titre > Chapitre > Article)…" },
+        { kind: "info", text: "› Conservation de l’article entier dans un seul chunk…" },
+        { kind: "info", text: "› Ajout du préfixe hiérarchique (Titre > Chapitre > Section facultative > Article)…" },
         { kind: "info", text: `› Calcul de l'embedding (${chunkText.length} caractères, ~${tokens} tokens)…` },
-        { kind: "info", text: "› Remplacement du vecteur existant (même identifiant)…" },
+        { kind: "info", text: "› Mise à jour des vecteurs de l’article dans la collection Code…" },
       ]
     : []
 

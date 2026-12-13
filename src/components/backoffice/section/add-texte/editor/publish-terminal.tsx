@@ -1,4 +1,4 @@
-import type { IngestProgressEvent } from "@/api/api"
+import type { TextSaveProgressEvent } from "@/api/api"
 import { FloatingTerminal } from "./floating-terminal"
 
 export type PublishStatus = "idle" | "running" | "success" | "error"
@@ -36,12 +36,12 @@ export function PublishTerminal({
 
   return (
     <FloatingTerminal
-      title="publication-rag — terminal"
+      title="sauvegarde-rag — terminal"
       open
       canClose={!isRunning}
       onClose={onClose}
       position="bottom-right"
-      statusLabel="indexation en cours…"
+      statusLabel={isRunning ? "enregistrement / indexation en cours…" : status === "success" ? "Terminé" : "Échec"}
       footer={
         !isRunning && status === "success" && showReset ? (
           <button
@@ -69,14 +69,14 @@ export function PublishTerminal({
       {status === "success" && (
         <div className="mt-1 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
           <span className="text-muted-foreground">$</span>
-          ✓ Publication terminée — chunks indexés avec succès.
+          ✓ Enregistrement confirmé — ChromaDB synchronisé.
         </div>
       )}
 
       {status === "error" && (
         <div className="mt-1 flex items-center gap-1.5 text-destructive">
           <span className="text-muted-foreground">$</span>
-          ✗ Échec de la publication{errorMessage ? ` — ${errorMessage}` : ""}.
+          ✗ Échec de l'enregistrement{errorMessage ? ` — ${errorMessage}` : ""}.
         </div>
       )}
     </FloatingTerminal>
@@ -86,8 +86,20 @@ export function PublishTerminal({
 // Traduit un event SSE brut en ligne de log lisible, affichée telle quelle
 // dans le terminal. Centralisé ici pour que add-texte-section.tsx n'ait
 // qu'à accumuler ces lignes sans connaître le détail du format des events.
-export function formatIngestProgressLine(event: IngestProgressEvent): string | null {
+export function formatIngestProgressLine(event: TextSaveProgressEvent): string | null {
   switch (event.type) {
+    case "rollback_start":
+      return "Erreur détectée — annulation de la transaction SQL et restauration ChromaDB…"
+    case "rollback_done":
+      return event.sql_ok && event.chroma_ok
+        ? "Transaction SQL annulée et vecteurs antérieurs restaurés"
+        : "ATTENTION : compensation incomplète — vérifier SQL et ChromaDB"
+    case "sql_ready":
+      return "Données SQL préparées — transaction en attente de confirmation"
+    case "cleanup_start":
+      return "Préparation de la mise à jour des vecteurs existants…"
+    case "skipped":
+      return "Indexation déjà à jour — aucun changement de contenu"
     case "chunking_start":
       return "Découpage sémantique du contenu en cours…"
     case "chunking_done":

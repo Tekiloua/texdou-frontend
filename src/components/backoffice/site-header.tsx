@@ -57,8 +57,8 @@ export function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center justify-between gap-2 border-b bg-background py-8 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
-      <div className="flex w-full items-center justify-between gap-1 px-4 lg:gap-2 lg:px-6">
+    <header className="sticky top-0 z-20 flex shrink-0 flex-col border-b bg-background transition-[width,height] ease-linear">
+      <div className="flex min-h-(--header-height) w-full items-center justify-between gap-1 px-4 lg:gap-2 lg:px-6">
         <div className="flex min-w-0 items-center gap-2">
           <SidebarTrigger className="-ml-1" />
 

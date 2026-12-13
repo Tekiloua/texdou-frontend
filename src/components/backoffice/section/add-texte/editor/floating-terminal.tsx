@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useRef } from "react"
-import { X } from "lucide-react"
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react"
+import { X, Grip } from "lucide-react"
 
 interface FloatingTerminalProps {
   title: string
@@ -37,6 +37,30 @@ export function FloatingTerminal({
   footer,
 }: FloatingTerminalProps) {
   const bodyRef = useRef<HTMLDivElement>(null)
+  const terminalRef = useRef<HTMLDivElement>(null)
+  const [coords, setCoords] = useState<{ x: number; y: number } | null>(null)
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null)
+
+  const onDragStart = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return
+    const rect = terminalRef.current?.getBoundingClientRect()
+    if (!rect) return
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: rect.left, originY: rect.top }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  const onDragMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const width = terminalRef.current?.offsetWidth ?? 440
+    const height = terminalRef.current?.offsetHeight ?? 180
+    setCoords({
+      x: Math.max(0, Math.min(window.innerWidth - width, drag.originX + event.clientX - drag.startX)),
+      y: Math.max(0, Math.min(window.innerHeight - height, drag.originY + event.clientY - drag.startY)),
+    })
+  }
+  const onDragEnd = (event: PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null
+  }
 
   // Auto-scroll vers le bas à chaque nouveau contenu, comme un vrai
   // terminal qui suit la sortie en direct.
@@ -53,13 +77,17 @@ export function FloatingTerminal({
 
   return (
     <div
-      className={`fixed ${positionClasses} z-50 w-110 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-2xl ring-1 ring-foreground/5`}
+      ref={terminalRef}
+      style={coords ? { left: coords.x, top: coords.y, right: "auto", bottom: "auto" } : undefined}
+      className={`fixed ${coords ? "" : positionClasses} z-50 w-110 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-2xl ring-1 ring-foreground/5`}
       role="log"
       aria-live="polite"
     >
       {/* En-tête façon fenêtre de terminal */}
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted px-3 py-2">
-        <div className="flex items-center gap-2">
+      <div className="flex cursor-grab touch-none select-none items-center justify-between gap-2 border-b border-border bg-muted px-3 py-2 active:cursor-grabbing"
+        onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}>
+        <div className="flex min-w-0 items-center gap-2">
+          <Grip className="size-3 shrink-0 text-muted-foreground" />
           <span className="flex gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f56]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#ffbd2e]" />

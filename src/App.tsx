@@ -12,6 +12,7 @@ import { TextesSection } from "./components/backoffice/section/textes/textes-sec
 import { AddTexteSection } from "./components/backoffice/section/add-texte/add-texte-section"
 import { StatutSection } from "./components/backoffice/section/statut/statut-section"
 import ProtectedRoute from "./components/protected-route"
+import { PermissionGuard } from "./components/permission-guard"
 import Home from "./components/home"
 import { Users } from "./components/backoffice/section/user/users-section"
 import { CodeDouanesSection } from "./components/backoffice/section/code_des_douanes/code-douanes-section"
@@ -75,21 +76,120 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            <Route path="" element={<TextesSection />} />
-            <Route path="apercu" element={<ApercuSection />}>
-              <Route path=":id" element={<ApercuSectionDetails />} />
+            {/* <Route path="" element={<PermissionGuard permission="page:textes"><TextesSection /></PermissionGuard>} /> */}
+            <Route
+              index
+              element={
+                <PermissionGuard permission="page:textes">
+                  <TextesSection />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="apercu"
+              element={
+                <PermissionGuard permission="page:apercu">
+                  <ApercuSection />
+                </PermissionGuard>
+              }
+            >
+              <Route
+                path=":id"
+                element={
+                  <PermissionGuard permission="page:apercu">
+                    <ApercuSectionDetails />
+                  </PermissionGuard>
+                }
+              />
             </Route>
-            <Route path="bdd-vectorielle" element={<BDDVectorielle />}></Route>
-            <Route path="add-categorie" element={<CategorySection />} />
-            <Route path="add-texte" element={<AddTexteSection />} />
-            <Route path="edit-texte/:id" element={<AddTexteSection />} />
-            <Route path="add-theme" element={<ThemeSection />} />
-            <Route path="add-statut" element={<StatutSection />} />
-            <Route path="chatbot" element={<Chatbot />} />
-            <Route path="users" element={<Users />} />
-            <Route path="code-des-douanes" element={<CodeDouanesSection />} />
-            <Route path="historiques" element={<HistoriqueSection />} />
-            <Route path="consommations" element={<ConsommationSection />} />
+            <Route
+              path="bdd-vectorielle"
+              element={
+                <PermissionGuard permission="page:bdd-vectorielle">
+                  <BDDVectorielle />
+                </PermissionGuard>
+              }
+            ></Route>
+            <Route
+              path="add-categorie"
+              element={
+                <PermissionGuard permission="page:categories">
+                  <CategorySection />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="add-texte"
+              element={
+                <PermissionGuard permission="page:add-texte">
+                  <AddTexteSection />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="edit-texte/:id"
+              element={
+                <PermissionGuard permission="page:add-texte">
+                  <AddTexteSection />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="add-theme"
+              element={
+                <PermissionGuard permission="page:themes">
+                  <ThemeSection />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="add-statut"
+              element={
+                <PermissionGuard permission="page:statuts">
+                  <StatutSection />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="chatbot"
+              element={
+                <PermissionGuard permission="page:chatbot">
+                  <Chatbot />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="users"
+              element={
+                <PermissionGuard permission="page:users">
+                  <Users />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="code-des-douanes"
+              element={
+                <PermissionGuard permission="page:code-douanes">
+                  <CodeDouanesSection />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="historiques"
+              element={
+                <PermissionGuard permission="page:historiques">
+                  <HistoriqueSection />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="consommations"
+              element={
+                <PermissionGuard permission="page:consommations">
+                  <ConsommationSection />
+                </PermissionGuard>
+              }
+            />
           </Route>
 
           {/* Authentification — route canonique = ROUTES.login ("/login") */}

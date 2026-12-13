@@ -244,12 +244,14 @@ interface SettingsSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   totalTokensUsed: number
+  thresholdTokens: number
 }
 
 export function SettingsSheet({
   open,
   onOpenChange,
   totalTokensUsed,
+  thresholdTokens,
 }: SettingsSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -265,6 +267,11 @@ export function SettingsSheet({
             Paramètres
           </SheetTitle>
         </SheetHeader>
+        <div className="space-y-2 p-4 text-sm">
+          <p className="font-medium">Consommation de tokens</p>
+          <p className="text-muted-foreground">{totalTokensUsed.toLocaleString("fr-FR")} / {thresholdTokens.toLocaleString("fr-FR")} tokens</p>
+          <p className="text-xs text-muted-foreground">Le compteur est réinitialisé uniquement par un administrateur.</p>
+        </div>
       </SheetContent>
     </Sheet>
   )

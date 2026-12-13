@@ -134,6 +134,43 @@ export function subscribeIngestProgress(
   return () => source.close()
 }
 
+// Événements transactionnels : émission EN DIRECT pendant la requête HTTP.
+export type TextSaveProgressEvent = Omit<IngestProgressEvent, "type"> & {
+  type: IngestProgressEvent["type"] | "sql_ready" | "cleanup_start" | "skipped" | "rollback_start" | "rollback_done" | "stream_error"
+  sql_ok?: boolean
+  chroma_ok?: boolean
+}
+
+export function subscribeTextSaveProgress(
+  operationId: string,
+  onEvent: (event: TextSaveProgressEvent) => void,
+): () => void {
+  const source = new EventSource(
+    `${SERVER_URL}/rag/operation-progress/${encodeURIComponent(operationId)}`,
+    { withCredentials: true },
+  )
+  let finished = false
+  source.onmessage = (message) => {
+    try {
+      const event = JSON.parse(message.data) as TextSaveProgressEvent
+      onEvent(event)
+      if (event.type === "done" || event.type === "error") {
+        finished = true
+        source.close()
+      }
+    } catch (error) {
+      console.error("Événement d'indexation invalide", error)
+    }
+  }
+  source.onerror = () => {
+    source.close()
+    if (!finished) {
+      onEvent({ type: "stream_error", message: "Connexion au suivi d'indexation interrompue." })
+    }
+  }
+  return () => { finished = true; source.close() }
+}
+
 // ─── Chroma (explorateur de chunks) ─────────────────────────────────────────
 export interface ChunkItem {
   id: number
@@ -208,3 +245,10 @@ export const chromaApi = {
   getSources: (): Promise<SourceItem[]> =>
     api.get("/chroma/sources").then((r) => r.data),
 }
+
+// Inclusion par identifiant de texte douanier : les PDF ne sont jamais ciblés.
+export type TexteInclusionState = Record<string, { indexed: boolean; inclus: boolean }>
+export const fetchTextesInclusion = (texteIds: (string | number)[]): Promise<TexteInclusionState> =>
+  api.get("/rag/textes-inclusion-status", { params: { ids: texteIds.join(",") } }).then((r) => r.data)
+export const toggleTexteInclusion = (texteId: number, inclus: 0 | 1) =>
+  api.post("/rag/toggle-texte-inclusion", { texte_id: texteId, inclus }).then((r) => r.data)

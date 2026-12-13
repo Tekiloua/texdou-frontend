@@ -13,6 +13,8 @@ export interface ApiTheme {
   description: string | null
   slug: string | null
   couleur: string | null
+  parent_id?: number | null
+  textes_concernes: number
   sous_themes: ApiTheme[]
 }
 
@@ -23,6 +25,8 @@ export interface ThemeRow {
   description: string
   color: string
   depth: number
+  parentId: number | null
+  textesConcernes: number
 }
 
 // ---------- Schéma Zod ----------
@@ -69,6 +73,8 @@ export function flattenThemes(list: ApiTheme[], depth = 0): ThemeRow[] {
       description: t.description ?? "—",
       color: t.couleur ?? "#0E7490",
       depth,
+      parentId: t.parent_id ?? null,
+      textesConcernes: t.textes_concernes ?? 0,
     })
     if (t.sous_themes?.length) {
       result.push(...flattenThemes(t.sous_themes, depth + 1))

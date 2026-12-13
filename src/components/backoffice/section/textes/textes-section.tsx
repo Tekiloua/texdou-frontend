@@ -15,9 +15,8 @@ import {
 import {
   deleteTextes,
   updateTextePublish,
-  updateTexteRag,
-  toggleRagInclusion,
-  fetchRagInclusionStatus,
+  fetchTextesInclusion,
+  toggleTexteInclusion,
   fetchTextes,
   fetchTextesPublics,
 } from "@/api/api"
@@ -53,6 +52,8 @@ export type OngletFilter = "tous" | "brouillon"
 export type SortOrder = "chargement" | "recent" | "ancien"
 // "toutes" = pas de filtre catégorie ; sinon le nom exact de la catégorie.
 export type CategorieFilter = "toutes" | string
+export type StatutFilter = "tous" | string
+export type ThemeFilter = "tous" | string
 // Filtre sur l'inclusion RAG (voir TexteRow.rag, calculé côté frontend à
 // partir de l'état réel des chunks Chroma des documents liés).
 export type RagFilter = "tous" | "inclus" | "exclus"
@@ -120,42 +121,20 @@ export const TextesSection = () => {
     return map
   }, [associations, allDocuments])
 
-  // ── État d'inclusion RAG réel (côté Chroma), par nom de fichier ─────────
-  // Source de vérité pour le précochage de la case "RAG" : on ne se fie pas
-  // uniquement à la colonne BDD `textes.rag`, mais à l'état effectif des
-  // chunks (metadata "inclus") des documents liés, via GET
-  // /rag/inclusion-status (rag_route.py).
-  const allDocumentNames = React.useMemo(() => {
-    const names = new Set<string>()
-    for (const docs of documentsByTexte.values()) {
-      for (const d of docs) {
-        if (d.nom) names.add(d.nom)
-      }
-    }
-    return Array.from(names)
-  }, [documentsByTexte])
-
+  // Les chunks RAG appartiennent au texte Lexical, pas aux documents.
+  const texteIds = React.useMemo(() => (dataTextes ?? []).map(t => String(t.id)), [dataTextes])
   const { data: ragInclusionStatus = {} } = useQuery({
-    queryKey: ["rag-inclusion-status", allDocumentNames],
-    queryFn: () => fetchRagInclusionStatus(allDocumentNames),
-    enabled: allDocumentNames.length > 0,
+    queryKey: ["textes-inclusion", texteIds],
+    queryFn: () => fetchTextesInclusion(texteIds),
+    enabled: user?.role !== "normal" && texteIds.length > 0,
   })
 
   const textes: TexteRow[] = React.useMemo(() => {
     return (dataTextes ?? []).map((t) => {
       const id = String(t.id ?? "")
-      const docs = documentsByTexte.get(id) ?? []
-      const docNames = docs
-        .map((d) => d.nom)
-        .filter((nom): nom is string => Boolean(nom))
-      const hasDocuments = docNames.length > 0
-      // Coché seulement si TOUS les documents liés sont actuellement
-      // inclus dans le RAG (fetchRagInclusionStatus renvoie true par
-      // défaut pour un document sans chunk connu — voir
-      // get_inclus_status_for_sources côté back).
-      const ragChecked =
-        hasDocuments &&
-        docNames.every((nom) => ragInclusionStatus[nom] !== false)
+      const ragState = ragInclusionStatus[id]
+      const ragChecked = Boolean(ragState?.inclus)
+      const hasDocuments = Boolean(ragState?.indexed) // capacité RAG du texte Lexical
 
       const dateMiseEnVigueurISO = t.date_mise_en_vigueur
         ? new Date(t.date_mise_en_vigueur).toISOString()
@@ -193,6 +172,18 @@ export const TextesSection = () => {
     return Array.from(set).sort((a, b) => a.localeCompare(b, "fr"))
   }, [textes])
 
+  // Valeurs issues de l'ensemble des textes, non du résultat déjà filtré.
+  const statutOptions = React.useMemo(
+    () => Array.from(new Set(textes.map((t) => t.statut).filter((v) => v && v !== "—")))
+      .sort((a, b) => a.localeCompare(b, "fr")),
+    [textes]
+  )
+  const themeOptions = React.useMemo(
+    () => Array.from(new Set(textes.flatMap((t) => t.themes).filter(Boolean)))
+      .sort((a, b) => a.localeCompare(b, "fr")),
+    [textes]
+  )
+
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
 
   // ── État "brouillon" (lié aux inputs de TextesFiltre) vs état "appliqué"
@@ -204,6 +195,8 @@ export const TextesSection = () => {
   const DEFAULT_SORT_ORDER: SortOrder = "chargement"
   const DEFAULT_CATEGORIE_FILTER: CategorieFilter = "toutes"
   const DEFAULT_RAG_FILTER: RagFilter = "tous"
+  const DEFAULT_STATUT_FILTER: StatutFilter = "tous"
+  const DEFAULT_THEME_FILTER: ThemeFilter = "tous"
 
   const [draftSearch, setDraftSearch] = React.useState(DEFAULT_SEARCH)
   const [draftDateFilter, setDraftDateFilter] =
@@ -214,6 +207,8 @@ export const TextesSection = () => {
     React.useState<CategorieFilter>(DEFAULT_CATEGORIE_FILTER)
   const [draftRagFilter, setDraftRagFilter] =
     React.useState<RagFilter>(DEFAULT_RAG_FILTER)
+  const [draftStatutFilter, setDraftStatutFilter] = React.useState<StatutFilter>(DEFAULT_STATUT_FILTER)
+  const [draftThemeFilter, setDraftThemeFilter] = React.useState<ThemeFilter>(DEFAULT_THEME_FILTER)
 
   const [search, setSearch] = React.useState(DEFAULT_SEARCH)
   const [dateFilter, setDateFilter] =
@@ -225,6 +220,8 @@ export const TextesSection = () => {
     React.useState<CategorieFilter>(DEFAULT_CATEGORIE_FILTER)
   const [ragFilter, setRagFilter] =
     React.useState<RagFilter>(DEFAULT_RAG_FILTER)
+  const [statutFilter, setStatutFilter] = React.useState<StatutFilter>(DEFAULT_STATUT_FILTER)
+  const [themeFilter, setThemeFilter] = React.useState<ThemeFilter>(DEFAULT_THEME_FILTER)
 
   // ── Pagination ("Voir plus") : combien de lignes filtrées sont affichées.
   // Réinitialisé à PAGE_SIZE dès qu'un filtre est (ré)appliqué, sinon
@@ -241,6 +238,8 @@ export const TextesSection = () => {
       setSortOrder(draftSortOrder)
       setCategorieFilter(draftCategorieFilter)
       setRagFilter(draftRagFilter)
+      setStatutFilter(draftStatutFilter)
+      setThemeFilter(draftThemeFilter)
       setVisibleCount(PAGE_SIZE)
     })
   }
@@ -296,52 +295,24 @@ export const TextesSection = () => {
     })
   }
 
-  // ── Mutation RAG : met à jour le flag "rag" du texte (BDD) ET bascule
-  // l'inclusion des chunks Chroma des documents liés (metadata "inclus").
+  // Inclusion des vecteurs Lexical, identifiés par texte_id (pas par PDF).
   const ragMutation = useMutation({
-    mutationFn: async ({
-      id,
-      nextValue,
-      documentNames,
-    }: {
-      id: string
-      nextValue: 0 | 1
-      documentNames: string[]
-    }) => {
-      await updateTexteRag(id, nextValue)
-      if (documentNames.length > 0) {
-        await toggleRagInclusion(documentNames, nextValue)
-      }
+    mutationFn: async ({ id, nextValue }: { id: string; nextValue: 0 | 1 }) => {
+      await toggleTexteInclusion(Number(id), nextValue)
     },
     onSuccess: () => {
       setRagTarget(null)
-      queryClient.invalidateQueries({ queryKey: ["textes"] })
-      queryClient.invalidateQueries({ queryKey: ["rag-inclusion-status"] })
+      queryClient.invalidateQueries({ queryKey: ["textes-inclusion"] })
     },
   })
 
-  const askToggleRag = React.useCallback(
-    (id: string, titre: string, current: number) => {
-      const documentNames = (documentsByTexte.get(id) ?? [])
-        .map((d) => d.nom)
-        .filter((nom): nom is string => Boolean(nom))
-      setRagTarget({
-        id,
-        titre,
-        nextValue: current === 1 ? 0 : 1,
-        documentNames,
-      })
-    },
-    [documentsByTexte]
-  )
+  const askToggleRag = React.useCallback((id: string, titre: string, current: number) => {
+    setRagTarget({ id, titre, nextValue: current === 1 ? 0 : 1, documentNames: [] })
+  }, [])
 
   const confirmToggleRag = () => {
     if (!ragTarget) return
-    ragMutation.mutate({
-      id: ragTarget.id,
-      nextValue: ragTarget.nextValue,
-      documentNames: ragTarget.documentNames,
-    })
+    ragMutation.mutate({ id: ragTarget.id, nextValue: ragTarget.nextValue })
   }
 
   // ---- Filtering ----------------------------------------------------------
@@ -373,6 +344,9 @@ export const TextesSection = () => {
         return false
       }
 
+      if (statutFilter !== "tous" && t.statut !== statutFilter) return false
+      if (themeFilter !== "tous" && !t.themes.includes(themeFilter)) return false
+
       if (ragFilter === "inclus" && t.rag !== 1) return false
       if (ragFilter === "exclus" && t.rag !== 0) return false
 
@@ -398,7 +372,7 @@ export const TextesSection = () => {
     }
 
     return result
-  }, [textes, search, dateFilter, sortOrder, categorieFilter, ragFilter])
+  }, [textes, search, dateFilter, sortOrder, categorieFilter, statutFilter, themeFilter, ragFilter])
 
   // ── Lignes réellement affichées : les `visibleCount` premières du
   // résultat filtré. Le bouton "Voir plus" augmente ce compteur. ──────────
@@ -440,11 +414,15 @@ export const TextesSection = () => {
     setDraftSortOrder(DEFAULT_SORT_ORDER)
     setDraftCategorieFilter(DEFAULT_CATEGORIE_FILTER)
     setDraftRagFilter(DEFAULT_RAG_FILTER)
+    setDraftStatutFilter(DEFAULT_STATUT_FILTER)
+    setDraftThemeFilter(DEFAULT_THEME_FILTER)
     setSearch(DEFAULT_SEARCH)
     setDateFilter(DEFAULT_DATE_FILTER)
     setSortOrder(DEFAULT_SORT_ORDER)
     setCategorieFilter(DEFAULT_CATEGORIE_FILTER)
     setRagFilter(DEFAULT_RAG_FILTER)
+    setStatutFilter(DEFAULT_STATUT_FILTER)
+    setThemeFilter(DEFAULT_THEME_FILTER)
     setOngletFilter("tous")
     setVisibleCount(PAGE_SIZE)
   }, [])
@@ -484,6 +462,12 @@ export const TextesSection = () => {
         categorieFilter={draftCategorieFilter}
         onCategorieFilterChange={setDraftCategorieFilter}
         categorieOptions={categorieOptions}
+        statutFilter={draftStatutFilter}
+        onStatutFilterChange={setDraftStatutFilter}
+        statutOptions={statutOptions}
+        themeFilter={draftThemeFilter}
+        onThemeFilterChange={setDraftThemeFilter}
+        themeOptions={themeOptions}
         ragFilter={draftRagFilter}
         onRagFilterChange={setDraftRagFilter}
         onResetFilters={resetFilters}

@@ -11,19 +11,25 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Scale } from "lucide-react"
+import { Scale, Database, RefreshCw } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import {
   CODE_DOUANES_QUERY_KEY,
   addArticleDouane,
   addChapitreDouane,
+  addSectionDouane,
   addTitreDouane,
   deleteArticleDouane,
   deleteChapitreDouane,
+  deleteSectionDouane,
   deleteTitreDouane,
   fetchCodeDouanes,
   getApiErrorMessage,
+  fetchCodeIndexStatus,
+  reindexCodeDouanesRequest,
   updateArticleDouane,
   updateChapitreDouane,
+  updateSectionDouane,
   updateTitreDouane,
 } from "@/api/code_douane" // ← adapter au chemin réel (dossier api/)
 import { BTN_DESTRUCTIVE, BTN_OUTLINE } from "./form-styles"
@@ -32,6 +38,8 @@ import type {
   ArticleFormValues,
   Chapitre,
   ChapitreFormValues,
+  SectionDouane,
+  SectionFormValues,
   DeleteTarget,
   Titre,
   TitreFormValues,
@@ -40,6 +48,7 @@ import { CodeDouanesListCard } from "./code-douanes-list-card"
 import { TitreFormDialog } from "./titre-form-dialog"
 import { ChapitreFormDialog } from "./chapitre-form-dialog"
 import { ArticleFormDialog } from "./article-form-dialog"
+import { SectionFormDialog } from "./section-form-dialog"
 
 const NO_TITRES: Titre[] = []
 
@@ -57,6 +66,24 @@ export const CodeDouanesSection = () => {
   const queryClient = useQueryClient()
   const [pollUntil, setPollUntil] = useState(0)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [codeIndexRunning, setCodeIndexRunning] = useState(false)
+  const codeIndex = useQuery({
+    queryKey: ["code-douanes-index-status"], queryFn: fetchCodeIndexStatus,
+    refetchInterval: 5000,
+  })
+  async function reindexAllCode() {
+    setCodeIndexRunning(true)
+    setActionError(null)
+    try {
+      await reindexCodeDouanesRequest()
+      setPollUntil(Date.now() + POLL_DURATION_MS)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: CODE_DOUANES_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ["code-douanes-index-status"] }),
+      ])
+    } catch(e) { setActionError(getApiErrorMessage(e)) }
+    finally { setCodeIndexRunning(false) }
+  }
 
   const {
     data: titres = NO_TITRES,
@@ -76,10 +103,12 @@ export const CodeDouanesSection = () => {
     chapitre?: Chapitre
     titreId?: number
   }>({ open: false })
+  const [sectionDialog,setSectionDialog] = useState<{open:boolean;section?:SectionDouane;chapitreId?:number}>({open:false})
   const [articleDialog, setArticleDialog] = useState<{
     open: boolean
     article?: Article
     chapitreId?: number
+    sectionId?: number | null
   }>({ open: false })
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
 
@@ -114,6 +143,12 @@ export const CodeDouanesSection = () => {
     )
   }
 
+  // ---------- Sections ----------
+  function saveSection(values: SectionFormValues) {
+    const editing = sectionDialog.section
+    return run(() => editing ? updateSectionDouane(editing.id, values) : addSectionDouane(values))
+  }
+
   // ---------- Articles ----------
   // Le changement de chapitre d'un article est géré par le serveur
   // (chapitre_id), qui ré-indexe aussi le vecteur de l'article.
@@ -134,6 +169,7 @@ export const CodeDouanesSection = () => {
     await run(() => {
       if (target.type === "titre") return deleteTitreDouane(target.titreId)
       if (target.type === "chapitre") return deleteChapitreDouane(target.chapitreId)
+      if (target.type === "section") return deleteSectionDouane(target.sectionId)
       return deleteArticleDouane(target.articleId)
     })
   }
@@ -143,7 +179,9 @@ export const CodeDouanesSection = () => {
       ? "Ce titre, ses chapitres et tous leurs articles (ainsi que leurs vecteurs indexés) seront supprimés."
       : deleteTarget?.type === "chapitre"
         ? "Ce chapitre et tous ses articles (ainsi que leurs vecteurs indexés) seront supprimés."
-        : "Cet article (ainsi que son vecteur indexé) sera supprimé."
+        : deleteTarget?.type === "section"
+          ? "Cette section sera supprimée. Ses articles resteront dans le chapitre, sans section, et leurs vecteurs seront actualisés."
+          : "Cet article (ainsi que son vecteur indexé) sera supprimé."
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -159,9 +197,28 @@ export const CodeDouanesSection = () => {
                 Code des douanes
               </h1>
               <p className="text-sm text-muted-foreground">
-                Gérez les titres, les chapitres et les articles du Code des douanes
+                Gérez les titres, chapitres, sections facultatives et articles du Code des douanes
               </p>
             </div>
+          </div>
+
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+            <div className="flex items-start gap-3">
+              <Database className="mt-1 size-5 text-primary" />
+              <div className="space-y-1">
+                <p className="text-sm font-semibold">Index vectoriel du Code des douanes</p>
+                <p className="text-xs text-muted-foreground">
+                  {codeIndex.data?.exists
+                    ? `${codeIndex.data.collection} · ${codeIndex.data.chunks} chunks · ${codeIndex.data.articles} articles SQL`
+                    : "Collection absente : la réindexation créera la collection du Code."}
+                </p>
+                <p className="text-xs text-muted-foreground">Découpage par article, avec subdivision des articles longs. Indépendant des textes Lexical.</p>
+              </div>
+            </div>
+            <Button disabled={codeIndexRunning} onClick={reindexAllCode}>
+              <RefreshCw className={`size-4 ${codeIndexRunning ? "animate-spin" : ""}`} />
+              {codeIndexRunning ? "Planification…" : "Réindexer les articles du Code"}
+            </Button>
           </div>
 
           {actionError && (
@@ -192,7 +249,10 @@ export const CodeDouanesSection = () => {
                 setChapitreDialog({ open: true, chapitre: c, titreId })
               }
               onDeleteChapitre={(c) => setDeleteTarget({ type: "chapitre", chapitreId: c.id })}
-              onAddArticle={(chapitreId) => setArticleDialog({ open: true, chapitreId })}
+              onAddSection={(chapitreId) => setSectionDialog({open:true,chapitreId})}
+              onEditSection={(section) => setSectionDialog({open:true, section, chapitreId:section.chapitre_id})}
+              onDeleteSection={(section) => setDeleteTarget({type:"section",sectionId:section.id})}
+              onAddArticle={(chapitreId, sectionId) => setArticleDialog({ open: true, chapitreId, sectionId })}
               onEditArticle={(a, chapitreId) =>
                 setArticleDialog({ open: true, article: a, chapitreId })
               }
@@ -220,12 +280,22 @@ export const CodeDouanesSection = () => {
         onSubmit={saveChapitre}
       />
 
+      <SectionFormDialog
+        open={sectionDialog.open}
+        onOpenChange={(open)=>setSectionDialog(s=>({...s,open}))}
+        titres={titres}
+        section={sectionDialog.section}
+        chapitreId={sectionDialog.chapitreId}
+        onSubmit={saveSection}
+      />
+
       <ArticleFormDialog
         open={articleDialog.open}
         onOpenChange={(open) => setArticleDialog((s) => ({ ...s, open }))}
         titres={titres}
         article={articleDialog.article}
         chapitreId={articleDialog.chapitreId}
+        sectionId={articleDialog.sectionId}
         onSubmit={saveArticle}
       />
 

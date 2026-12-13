@@ -1,5 +1,6 @@
 import type { TexteType } from "@/types"
 import api from "./client"
+import { getLinkedDocumentId } from "./documents"
 
 // ─── Lecture ────────────────────────────────────────────────────────────────
 export const fetchTextes = () => api.get("/textes").then((r) => r.data)
@@ -123,6 +124,9 @@ export interface LienUtileInputPayload {
   entite?: string | null
 }
 
+// Qualités par position dans le tableau files : [] = document non analysé.
+export type DocumentQualityPayload = Array<Array<Record<string, number>>>
+
 // /add-texte accepte désormais un multipart/form-data (et non plus du JSON
 // pur) afin de transporter les fichiers importés (images/PDF), les
 // références liées et les liens utiles en une seule requête, dans la même
@@ -137,12 +141,16 @@ export const addTexte = (
   payload: TexteCreatePayload,
   files: File[] = [],
   references: TexteReferenceInputPayload[] = [],
-  liensUtiles: LienUtileInputPayload[] = []
+  liensUtiles: LienUtileInputPayload[] = [],
+  qualites: DocumentQualityPayload = [],
+  operationId?: string
 ) => {
   const formData = new FormData()
   formData.append("texte", JSON.stringify(payload))
   formData.append("references", JSON.stringify(references))
   formData.append("liens_utiles", JSON.stringify(liensUtiles))
+  formData.append("qualites", JSON.stringify(qualites))
+  if (operationId) formData.append("operation_id", operationId)
   files.forEach((file) => formData.append("files", file))
 
   return api.post("/add-texte", formData).then((r) => r.data)
@@ -153,12 +161,15 @@ export type TexteUpdatePayload = Partial<TexteCreatePayload>
 
 export interface TexteUpdateOptions {
   files?: File[]
+  qualites?: DocumentQualityPayload
   references?: TexteReferenceInputPayload[]
   liensUtiles?: LienUtileInputPayload[]
   // Réservé aux toggles dédiés (updateTexteRag / updateTextePublish) : ne
   // JAMAIS le passer à true depuis le formulaire d'édition générique, sous
   // peine d'écraser rag/publish avec la valeur par défaut du formulaire.
+  reindexLexical?: boolean
   statusFieldsProvided?: boolean
+  operationId?: string
 }
 
 // PUT /textes/{id} accepte du multipart/form-data, comme /add-texte, pour
@@ -198,6 +209,8 @@ export const updateTexte = (
 ) => {
   const formData = new FormData()
   formData.append("texte", JSON.stringify(payload))
+  if (options?.operationId) formData.append("operation_id", options.operationId)
+  if (options?.reindexLexical) formData.append("reindex_lexical", "true")
 
   if (options?.references !== undefined) {
     formData.append("references", JSON.stringify(options.references))
@@ -211,11 +224,17 @@ export const updateTexte = (
   // sont indiscernables côté backend, d'où ce flag séparé.
   if (options?.files !== undefined) {
     formData.append("files_provided", "true")
+    // IDs SQL exacts : évite de confondre deux documents de même nom/taille.
+    // null signale un nouveau fichier ajouté depuis la zone d'upload.
+    formData.append("existing_document_ids", JSON.stringify(
+      options.files.map((file) => getLinkedDocumentId(file) ?? null)
+    ))
     options.files.forEach((file) => formData.append("files", file))
   }
   // Par défaut, rag/publish sont IGNORÉS par le backend même s'ils sont
   // présents dans `payload` (voir texte_route.py) : seuls les toggles
   // dédiés ci-dessous doivent passer `statusFieldsProvided: true`.
+  if (options?.qualites !== undefined) formData.append("qualites", JSON.stringify(options.qualites))
   if (options?.statusFieldsProvided) {
     formData.append("status_fields_provided", "true")
   }

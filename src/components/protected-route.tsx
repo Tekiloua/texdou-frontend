@@ -57,7 +57,7 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
   const user = useAuthStore((s) => s.user)
 
   if (!user) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/douane/manager" replace />
   }
 
   if (requiredRole && !hasAccess(user.role, requiredRole)) {

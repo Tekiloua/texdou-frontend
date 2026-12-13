@@ -6,6 +6,8 @@ import {
   addTexte,
   fetchLiensUtilesByTexteId,
   fetchTexteById,
+  fetchThemes,
+  fetchReferencesByTexteId,
   updateTexte,
   type LienUtileInputPayload,
   type TexteCreatePayload,
@@ -13,6 +15,7 @@ import {
   type TexteUpdatePayload,
 } from "@/api/api"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   AlertDialog,
   AlertDialogContent,
@@ -26,7 +29,7 @@ import {
 import { FileText, Send } from "lucide-react"
 import { toast } from "sonner"
 
-import type { TexteFormValues } from "./types/types"
+import type { TexteFormValues, RawClassificationItem, ReferenceCandidate } from "./types/types"
 import { useAddTexteStore } from "./store/useAddTexteStore"
 import {
   BTN_PRIMARY,
@@ -36,6 +39,7 @@ import {
 
 import { TitreClassificationSection } from "./titre-classification-section"
 import { DocumentSection } from "./document-section"
+import { analysisStore, getAnalyzedDocumentQualities } from "./editor/useDocumentAnalysis"
 import { InformationsComplementairesSection } from "./informations-complementaires-section"
 import { MotsClesResumeSection } from "./mots-cles-resume-section"
 import {
@@ -43,7 +47,7 @@ import {
   formatIngestProgressLine,
   type PublishStatus,
 } from "./editor/publish-terminal"
-import { subscribeIngestProgress } from "@/api/api"
+import { subscribeTextSaveProgress } from "@/api/api"
 
 // ─── Composant principal ────────────────────────────────────────────────────
 // Orchestre le formulaire "Ajouter / Modifier un texte juridique" : logique
@@ -57,7 +61,14 @@ import { subscribeIngestProgress } from "@/api/api"
 // Les états partagés entre ces sections (sélections de classification,
 // contenu Lexical, fichiers, références, liens utiles, suivi des
 // modifications) vivent dans le store Zustand `useAddTexteStore`.
+// Une instance différente par texte (ou nouvelle création) : React démonte
+// intégralement le formulaire et les plugins Lexical lors d'un changement de route.
 export const AddTexteSection = () => {
+  const { id } = useParams<{ id?: string }>()
+  return <AddTexteSession key={id ? `edit:${id}` : "create"} />
+}
+
+function AddTexteSession() {
   // ─── Mode édition : présence d'un :id dans l'URL ────────────────────────
   const { id } = useParams<{ id?: string }>()
   const isEditMode = Boolean(id)
@@ -98,7 +109,9 @@ export const AddTexteSection = () => {
   const setDocumentHtml = useAddTexteStore((s) => s.setDocumentHtml)
   const setResumeHtml = useAddTexteStore((s) => s.setResumeHtml)
   const setLiensUtiles = useAddTexteStore((s) => s.setLiensUtiles)
+  const setReferences = useAddTexteStore((s) => s.setReferences)
   const setHasPrefilled = useAddTexteStore((s) => s.setHasPrefilled)
+  const hasPrefilled = useAddTexteStore((s) => s.hasPrefilled)
   const documentsLoading = useAddTexteStore((s) => s.documentsLoading)
   const documentsPrefillFailed = useAddTexteStore(
     (s) => s.documentsPrefillFailed
@@ -106,6 +119,25 @@ export const AddTexteSection = () => {
   const resetStore = useAddTexteStore((s) => s.reset)
 
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [reindexLexical, setReindexLexical] = useState(false)
+  // Lexical ne doit pas être monté AVANT le reset du store : sinon son plugin
+  // initialHtml peut mémoriser le contenu de la session précédente.
+  const [sessionReady, setSessionReady] = useState(false)
+  const sessionInitializedRef = useRef(false)
+
+  useEffect(() => {
+    // Exécuter UNE seule fois par session, même si React StrictMode
+    // rejoue les effets en développement. Un second reset détruirait
+    // le préremplissage chargé pendant le premier passage.
+    if (!sessionInitializedRef.current) {
+      sessionInitializedRef.current = true
+      resetStore()
+      analysisStore.resetSession()
+      setSessionReady(true)
+    }
+    // Toujours renvoyer un cleanup, même au second passage de StrictMode.
+    return () => analysisStore.resetSession()
+  }, [resetStore])
 
   // ─── Terminal flottant d'animation de publication (chunking RAG) ────────
   const [publishStatus, setPublishStatus] = useState<PublishStatus>("idle")
@@ -116,21 +148,70 @@ export const AddTexteSection = () => {
 
   // Ouvre le flux SSE de progression réelle pour ce texte, en remplaçant
   // tout flux précédent encore ouvert (ex: double soumission rapide).
-  const startIngestProgressStream = (texteId: number | string) => {
+  const operationModeRef = useRef<"create" | "update">("create")
+  const streamDoneRef = useRef(false)
+  const requestDoneRef = useRef(false)
+  const operationFinishedRef = useRef(false)
+
+  const completeOperation = () => {
+    if (operationFinishedRef.current || !streamDoneRef.current || !requestDoneRef.current) return
+    operationFinishedRef.current = true
+    setPublishStatus("success")
+    toast.success(operationModeRef.current === "update"
+      ? "Modifications et indexation confirmées"
+      : "Publication et indexation confirmées")
+  }
+
+  const failOperation = (message: string) => {
+    if (operationFinishedRef.current) return
+    operationFinishedRef.current = true
+    setSubmitError(message)
+    setPublishStatus("error")
+    toast.error("Enregistrement non terminé", { description: message })
     ingestUnsubscribeRef.current?.()
+    ingestUnsubscribeRef.current = null
+  }
+
+  // La réponse HTTP 2xx arrive après la validation du traitement côté FastAPI.
+  // Si le SSE est indisponible (proxy, auth, déconnexion) il ne doit pas
+  // immobiliser le terminal après une sauvegarde réellement réussie.
+  const confirmHttpCompletion = () => {
+    requestDoneRef.current = true
+    if (!streamDoneRef.current && !operationFinishedRef.current) {
+      setPublishLines((prev) => [...prev,
+        "Sauvegarde et synchronisation confirmées par le serveur (suivi en direct indisponible ou incomplet).",
+      ])
+      streamDoneRef.current = true
+      ingestUnsubscribeRef.current?.()
+      ingestUnsubscribeRef.current = null
+    }
+    completeOperation()
+  }
+
+  const startIngestProgressStream = (operationId: string) => {
+    ingestUnsubscribeRef.current?.()
+    streamDoneRef.current = false
+    requestDoneRef.current = false
+    operationFinishedRef.current = false
     setPublishLines([])
-    ingestUnsubscribeRef.current = subscribeIngestProgress(texteId, (event) => {
+    ingestUnsubscribeRef.current = subscribeTextSaveProgress(operationId, (event) => {
+      if (event.type === "stream_error") {
+        // Le flux de suivi est distinct de la requête d'enregistrement :
+        // celle-ci reste la source de vérité sur la réussite de l'opération.
+        setPublishLines((prev) => [...prev,
+          "Suivi en direct interrompu ; vérification de la réponse du serveur…",
+        ])
+        return
+      }
       if (event.type === "error") {
-        setSubmitError(event.message ?? "Échec de l'indexation RAG.")
-        setPublishStatus("error")
-        ingestUnsubscribeRef.current?.()
-        ingestUnsubscribeRef.current = null
+        failOperation(event.message ?? "Échec de l'indexation RAG.")
         return
       }
       const line = formatIngestProgressLine(event)
       if (line) setPublishLines((prev) => [...prev, line])
       if (event.type === "done") {
-        setPublishStatus("success")
+        streamDoneRef.current = true
+        completeOperation()
         ingestUnsubscribeRef.current?.()
         ingestUnsubscribeRef.current = null
       }
@@ -171,11 +252,61 @@ export const AddTexteSection = () => {
   // ─── Chargement des liens utiles existants (mode édition) ───────────────
   // Requête séparée : la route /textes/{id} ne renvoie pas les liens
   // utiles, il faut donc les charger via /textes/{id}/liens-utiles.
-  const { data: existingLiensUtiles } = useQuery({
+  const { data: existingLiensUtiles, isSuccess: liensLoaded } = useQuery({
     queryKey: ["texte", id, "liens-utiles"],
     queryFn: () => fetchLiensUtilesByTexteId(id as string),
     enabled: isEditMode,
   })
+
+  // Les thèmes du texte sont renvoyés sous forme de noms : résolution en IDs
+  // avant le save pour ne pas les effacer accidentellement en mode édition.
+  const { data: availableThemes } = useQuery<RawClassificationItem[]>({
+    queryKey: ["themes"],
+    queryFn: fetchThemes,
+    enabled: isEditMode,
+  })
+
+  const { data: existingReferences, isSuccess: referencesLoaded } = useQuery({
+    queryKey: ["texte", id, "references"],
+    queryFn: () => fetchReferencesByTexteId(id as string),
+    enabled: isEditMode,
+  })
+
+  const referencesPrefilledRef = useRef(false)
+  useEffect(() => {
+    if (!isEditMode || !referencesLoaded || referencesPrefilledRef.current) return
+    const mapped = new Map<string, ReferenceCandidate>()
+    for (const reference of existingReferences ?? []) {
+      if (reference.texte_lie_id == null) continue
+      const refId = String(reference.texte_lie_id)
+      mapped.set(refId, {
+        id: refId,
+        titre: reference.titre ?? "",
+        numero: reference.numero,
+        categorie: reference.categorie,
+        statut: reference.statut,
+        date_mise_en_vigueur: reference.date_mise_en_vigueur,
+      })
+    }
+    setReferences(mapped)
+    referencesPrefilledRef.current = true
+  }, [isEditMode, referencesLoaded, existingReferences, setReferences])
+
+  const themesPrefilledRef = useRef(false)
+  useEffect(() => {
+    if (!isEditMode || !existingTexte || !availableThemes || themesPrefilledRef.current) return
+    const names = new Set((existingTexte.themes ?? []).map((name: string) => name.trim().toLowerCase()))
+    const ids = new Set<string>()
+    const scan = (items: RawClassificationItem[]) => {
+      for (const item of items) {
+        if (names.has(item.nom.trim().toLowerCase())) ids.add(String(item.id))
+        scan(item.children ?? item.sous_themes ?? item.enfants ?? [])
+      }
+    }
+    scan(availableThemes)
+    setClassification("themes", ids)
+    themesPrefilledRef.current = true
+  }, [isEditMode, existingTexte, availableThemes, setClassification])
 
   // ─── Préremplissage du formulaire en mode édition ───────────────────────
   useEffect(() => {
@@ -346,36 +477,26 @@ export const AddTexteSection = () => {
       files,
       references,
       liensUtiles,
+      qualites,
+      operationId,
     }: {
+      operationId: string
       payload: TexteCreatePayload
+      qualites: ReturnType<typeof getAnalyzedDocumentQualities>
       files: File[]
       references: TexteReferenceInputPayload[]
       liensUtiles: LienUtileInputPayload[]
-    }) => addTexte(payload, files, references, liensUtiles),
-    onSuccess: (data: { id?: number | string }) => {
-      setSubmitError(null)
-      toast.success("Texte publié avec succès")
-      // Le statut passe à "success" seulement quand le flux SSE reçoit
-      // l'event "done" (voir startIngestProgressStream) — la création du
-      // texte elle-même a réussi, mais l'indexation RAG tourne encore en
-      // tâche de fond à ce stade.
-      if (data?.id != null) {
-        startIngestProgressStream(data.id)
-      } else {
-        // Filet de sécurité si la réponse ne contient pas d'id exploitable
-        // (ne devrait pas arriver) : on ne bloque pas l'utilisateur sur un
-        // terminal qui n'aura jamais de progression.
-        setPublishStatus("success")
-      }
+    }) => addTexte(payload, files, references, liensUtiles, qualites, operationId),
+    onSuccess: () => {
+      if (!operationFinishedRef.current) setSubmitError(null)
+      confirmHttpCompletion()
     },
     onError: (err: unknown) => {
       const message = extractErrorMessage(
         err,
         "Une erreur est survenue lors de la publication du texte."
       )
-      setSubmitError(message)
-      toast.error("Échec de la publication", { description: message })
-      setPublishStatus("error")
+      failOperation(message)
     },
   })
 
@@ -386,48 +507,44 @@ export const AddTexteSection = () => {
       files,
       references,
       liensUtiles,
+      qualites,
+      operationId,
+      reindexLexical,
     }: {
+      operationId: string
+      reindexLexical: boolean
       payload: TexteUpdatePayload
+      qualites: ReturnType<typeof getAnalyzedDocumentQualities>
       // undefined = ne pas toucher aux documents liés (voir performSubmit :
       // c'est le cas si le préremplissage a échoué, pour ne jamais envoyer
       // un `files` incomplet qui ferait supprimer des documents existants).
       files: File[] | undefined
-      references: TexteReferenceInputPayload[]
-      liensUtiles: LienUtileInputPayload[]
+      references: TexteReferenceInputPayload[] | undefined
+      liensUtiles: LienUtileInputPayload[] | undefined
     }) =>
       updateTexte(id as string, payload, {
-        ...(files !== undefined ? { files } : {}),
+        ...(files !== undefined ? { files, qualites } : {}),
         references,
         liensUtiles,
+        operationId,
+        reindexLexical,
       }),
     onSuccess: () => {
-      setSubmitError(null)
-      toast.success("Modifications enregistrées avec succès")
+      if (!operationFinishedRef.current) setSubmitError(null)
+      confirmHttpCompletion()
       hasPrefilledRef.current = false
       liensUtilesPrefilledRef.current = false
       setContentDirty(false)
-      // id déjà connu (mode édition, vient de l'URL) — pas besoin d'attendre
-      // la réponse pour ouvrir le flux de progression réelle.
-      if (id) {
-        startIngestProgressStream(id)
-      } else {
-        setPublishStatus("success")
-      }
       queryClient.invalidateQueries({ queryKey: ["textes"] })
       queryClient.invalidateQueries({ queryKey: ["texte", id] })
-      // La navigation est différée jusqu'à la fermeture du terminal
-      // (handlePublishTerminalClose) : naviguer tout de suite démonterait
-      // la page — et le terminal avec — avant que l'utilisateur ait vu
-      // l'animation se terminer.
+      // SSE "done" : seul événement autorisé à confirmer le succès.
     },
     onError: (err: unknown) => {
       const message = extractErrorMessage(
         err,
         "Une erreur est survenue lors de l'enregistrement des modifications."
       )
-      setSubmitError(message)
-      toast.error("Échec de l'enregistrement", { description: message })
-      setPublishStatus("error")
+      failOperation(message)
     },
   })
 
@@ -445,7 +562,7 @@ export const AddTexteSection = () => {
     // encore l'état réel et soumettre supprimerait les documents liés côté
     // backend (voir documentsLoading dans useAddTexteStore). Le bouton est
     // déjà désactivé dans ce cas, mais on bloque aussi ici par sécurité.
-    if (isEditMode && documentsLoading) {
+    if (isEditMode && (!hasPrefilled || documentsLoading)) {
       setSubmitError(
         "Chargement des documents existants en cours, veuillez patienter avant d'enregistrer."
       )
@@ -507,9 +624,9 @@ export const AddTexteSection = () => {
         contenu_html: documentHtml || "vide",
         categorie_id: categorieId,
         statut_id: statutId,
-        theme_ids: Array.from(themes)
-          .map(Number)
-          .filter((n) => Number.isFinite(n)),
+        ...(themesPrefilledRef.current
+          ? { theme_ids: Array.from(themes).map(Number).filter((n) => Number.isFinite(n)) }
+          : {}),
       }
 
       // Documents à conserver/ajouter : `files` doit représenter l'état
@@ -533,12 +650,18 @@ export const AddTexteSection = () => {
         toast.warning("Documents non vérifiés", { description: warning })
       }
 
+      const operationId = crypto.randomUUID()
+      operationModeRef.current = "update"
       setPublishStatus("running")
+      startIngestProgressStream(operationId)
       updateMutation.mutate({
+        operationId,
+        reindexLexical,
         payload,
         files: documentsPrefillFailed ? undefined : files,
-        references: referencesPayload,
-        liensUtiles: liensUtilesPayload,
+        qualites: getAnalyzedDocumentQualities(files),
+        references: referencesLoaded ? referencesPayload : undefined,
+        liensUtiles: liensLoaded ? liensUtilesPayload : undefined,
       })
       return
     }
@@ -569,11 +692,16 @@ export const AddTexteSection = () => {
       publish: 1,
     }
 
+    const operationId = crypto.randomUUID()
+    operationModeRef.current = "create"
     setPublishStatus("running")
+    startIngestProgressStream(operationId)
 
     publishMutation.mutate({
+      operationId,
       payload,
       files,
+      qualites: getAnalyzedDocumentQualities(files),
       references: referencesPayload,
       liensUtiles: liensUtilesPayload,
     })
@@ -630,6 +758,12 @@ export const AddTexteSection = () => {
     handleClosePublishTerminal()
   }
 
+  if (!sessionReady) {
+    return (
+      <div className="min-h-screen w-full bg-background" aria-busy="true" />
+    )
+  }
+
   if (isEditMode && isLoadingTexte) {
     return (
       <div className="flex h-[90vh] w-full items-center justify-center bg-background text-sm font-medium text-muted-foreground">
@@ -673,7 +807,7 @@ export const AddTexteSection = () => {
               <Button
                 type="button"
                 onClick={onSubmit}
-                disabled={isSaving || (isEditMode && documentsLoading)}
+                disabled={isSaving || (isEditMode && (!hasPrefilled || documentsLoading))}
                 className={`gap-1.5 ${BTN_PRIMARY}`}
               >
                 <Send className="h-4 w-4" />
@@ -710,6 +844,23 @@ export const AddTexteSection = () => {
             getValues={getValues}
             titreError={Boolean(errors.titre)}
           />
+
+          {isEditMode && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-4 shadow-xs">
+              <Checkbox
+                checked={reindexLexical}
+                onCheckedChange={(value) => setReindexLexical(value === true)}
+                aria-label="Réindexer le contenu du texte dans ChromaDB"
+              />
+              <span className="space-y-1">
+                <span className="block text-sm font-medium">Réindexer le contenu du texte</span>
+                <span className="block text-xs text-muted-foreground">
+                  Décoché : enregistrement SQL uniquement. Coché : les anciens vecteurs Lexical
+                  sont remplacés, même si le contenu n’a pas changé. Les PDF liés ne sont jamais indexés.
+                </span>
+              </span>
+            </label>
+          )}
 
           {/* 2. Document principal — éditeur agrandi, pleine largeur */}
           <DocumentSection isEditMode={isEditMode} />

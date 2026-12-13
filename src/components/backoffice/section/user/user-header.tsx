@@ -107,24 +107,44 @@ function UserFormDialog({
             <Label htmlFor="username">Nom d'utilisateur</Label>
             <Input
               id="username"
-              {...register("username")}
+              maxLength={100}
+              {...register("username", {
+                maxLength: {
+                  value: 100,
+                  message: "Le nom ne doit pas dépasser 100 caractères",
+                },
+                setValueAs: (value: string) => value.trim(),
+              })}
               placeholder="Ex. Jean Rakoto"
               className={INPUT}
+              aria-invalid={!!errors.username}
             />
+            {errors.username && (
+              <p className="text-xs text-destructive">{errors.username.message}</p>
+            )}
           </div>
 
           <div className="grid content-start gap-2">
             <Label htmlFor="numero">Matricule</Label>
             <Input
               id="numero"
-              type="number"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              autoComplete="off"
               aria-invalid={!!errors.numero}
               {...register("numero", {
                 required: "Le matricule est requis",
-                validate: (v) =>
-                  (Number(v) >= 100_000 && Number(v) < 1_000_000) ||
-                  "Doit être compris entre 100000 et 999999",
+                pattern: {
+                  value: /^[0-9]{6}$/,
+                  message: "Le matricule doit contenir exactement 6 chiffres",
+                },
               })}
+              onInput={(e) => {
+                e.currentTarget.value = e.currentTarget.value
+                  .replace(/\D/g, "")
+                  .slice(0, 6)
+              }}
               placeholder="Ex. 100042"
               className={`${INPUT} tabular-nums`}
             />
@@ -165,8 +185,8 @@ function UserFormDialog({
               {...register("password", {
                 required: mode === "add" ? "Le mot de passe est requis" : false,
                 minLength: {
-                  value: 4,
-                  message: "Le mot de passe doit contenir au moins 4 caractères",
+                  value: 8,
+                  message: "Le mot de passe doit contenir au moins 8 caractères",
                 },
               })}
               placeholder={
@@ -183,7 +203,7 @@ function UserFormDialog({
             ) : (
               <p className="text-xs text-muted-foreground">
                 {mode === "add"
-                  ? "4 caractères minimum."
+                  ? "8 caractères minimum."
                   : "Renseignez-le uniquement pour le changer."}
               </p>
             )}

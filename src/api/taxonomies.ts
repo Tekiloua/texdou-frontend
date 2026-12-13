@@ -42,3 +42,10 @@ export const addTheme = (values: TaxonomyInput) =>
 
 export const deleteThemes = (ids: (string | number)[]) =>
   api.delete("/delete-themes", { data: { ids } }).then((r) => r.data)
+// Modification des éléments existants (conserve leurs associations SQL).
+export const updateCategorie = (id: number, values: TaxonomyInput) =>
+  api.put(`/update-categorie/${id}`, buildTaxonomyBody(values)).then((r) => r.data)
+export const updateStatut = (id: number, values: TaxonomyInput) =>
+  api.put(`/update-statut/${id}`, buildTaxonomyBody(values)).then((r) => r.data)
+export const updateTheme = (id: number, values: TaxonomyInput) =>
+  api.put(`/update-theme/${id}`, buildTaxonomyBody(values)).then((r) => r.data)

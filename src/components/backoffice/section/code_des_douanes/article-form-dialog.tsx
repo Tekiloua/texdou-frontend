@@ -39,6 +39,7 @@ interface Props {
   article?: Article
   /** Chapitre présélectionné (création depuis un chapitre, ou chapitre actuel de l'article) */
   chapitreId?: number
+  sectionId?: number | null
   onSubmit: (values: ArticleFormValues) => void
 }
 
@@ -49,17 +50,19 @@ export const ArticleFormDialog = ({
   titres,
   article,
   chapitreId,
+  sectionId,
   onSubmit,
 }: Props) => {
   const form = useForm<ArticleFormValues>({
     resolver: zodResolver(articleSchema),
-    defaultValues: { chapitre_id: chapitreId, numero: "", titre: "", contenu: "" },
+    defaultValues: { chapitre_id: chapitreId, section_id: sectionId ?? null, numero: "", titre: "", contenu: "" },
   })
 
   useEffect(() => {
     if (open) {
       form.reset({
         chapitre_id: chapitreId ?? titres.flatMap((t) => t.chapitres)[0]?.id,
+        section_id: article?.section_id ?? sectionId ?? null,
         numero: article?.numero ?? "",
         titre: article?.titre ?? "",
         contenu: article?.contenu ?? "",
@@ -67,6 +70,8 @@ export const ArticleFormDialog = ({
     }
   }, [open, article, chapitreId])
 
+  const chosenChapitreId = form.watch("chapitre_id")
+  const availableSections = titres.flatMap(t=>t.chapitres).find(c=>c.id===chosenChapitreId)?.sections ?? []
   const errors = form.formState.errors
   const titresAvecChapitres = titres.filter((t) => t.chapitres.length > 0)
 
@@ -105,7 +110,7 @@ export const ArticleFormDialog = ({
               render={({ field }) => (
                 <Select
                   value={field.value !== undefined ? String(field.value) : ""}
-                  onValueChange={(v) => field.onChange(Number(v))}
+                  onValueChange={(v) => {field.onChange(Number(v)); form.setValue("section_id", null)}}
                 >
                   <SelectTrigger
                     id="art-chapitre"
@@ -140,6 +145,18 @@ export const ArticleFormDialog = ({
                 {errors.chapitre_id.message}
               </p>
             )}
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="art-section">Section (facultative)</Label>
+            <Controller control={form.control} name="section_id" render={({field}) => (
+              <Select value={field.value == null ? "none" : String(field.value)} onValueChange={v=>field.onChange(v==="none"?null:Number(v))}>
+                <SelectTrigger id="art-section" className={`h-10 w-full ${INPUT}`}><SelectValue placeholder="Article direct dans le chapitre"/></SelectTrigger>
+                <SelectContent><SelectItem value="none">Aucune — article direct dans le chapitre</SelectItem>
+                  {availableSections.map(s=><SelectItem key={s.id} value={String(s.id)}>Section {s.numero} — {s.titre}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}/>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">

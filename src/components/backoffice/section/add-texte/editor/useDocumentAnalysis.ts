@@ -14,6 +14,12 @@ export interface PageProgress {
   totalPages: number
   status: "processing" | "done"
   score?: number
+  blur?: number
+  skew?: number
+  noise_score?: number
+  black_pixel_ratio?: number
+  entropy?: number
+  brightness?: number
   // Texte (Markdown) extrait de cette page par le VLM — envoyé par le
   // backend dans l'event "page_done". Sert au préremplissage de l'éditeur
   // Lexical une fois le fichier terminé (voir `getFullText` ci-dessous et
@@ -41,6 +47,12 @@ interface SseEvent {
   page?: number
   total_pages?: number
   score?: number
+  blur?: number
+  skew?: number
+  noise_score?: number
+  black_pixel_ratio?: number
+  entropy?: number
+  brightness?: number
   // Texte Markdown extrait de la page — envoyé par le backend dans le
   // payload de l'event "page_done".
   text?: string
@@ -118,6 +130,8 @@ type CombinedListener = (combined: CombinedSuggestion) => void
 
 class AnalysisStore {
   private state = new Map<string, FileAnalysis>()
+  private fileKeys = new WeakMap<File, string>()
+  private nextFileId = 0
   private listeners = new Set<Listener>()
 
   private combined: CombinedSuggestion = idleCombinedSuggestion
@@ -147,6 +161,28 @@ class AnalysisStore {
   // importé simultanément).
   private queue: File[] = []
   private processing = false
+  private generation = 0
+  private activeController: AbortController | null = null
+
+  // Chaque ouverture de Ajouter/Modifier démarre une session indépendante.
+  // Les réponses d'une session quittée ne doivent jamais modifier la nouvelle.
+  resetSession() {
+    this.generation += 1
+    this.activeController?.abort()
+    this.activeController = null
+    if (this.metadataAutoTriggerTimer) {
+      clearTimeout(this.metadataAutoTriggerTimer)
+      this.metadataAutoTriggerTimer = null
+    }
+    this.queue = []
+    this.processing = false
+    this.state.clear()
+    this.extractedTexts = []
+    this.extractedTextKeys.clear()
+    this.combined = { ...idleCombinedSuggestion }
+    this.emit()
+    this.emitCombined()
+  }
 
   subscribe(fn: Listener) {
     this.listeners.add(fn)
@@ -176,7 +212,12 @@ class AnalysisStore {
   // Clé stable pour un File donné (nom + date de dernière modif), cohérente
   // avec la clé utilisée pour les miniatures dans lexical-doc-editor.tsx.
   keyFor(file: File) {
-    return `${file.name}-${file.lastModified}`
+    let key = this.fileKeys.get(file)
+    if (!key) {
+      key = `${file.name}-${file.lastModified}-${++this.nextFileId}`
+      this.fileKeys.set(file, key)
+    }
+    return key
   }
 
   // Point d'entrée public : ajoute le fichier à la file d'attente au lieu
@@ -185,13 +226,22 @@ class AnalysisStore {
   // un autre fichier est encore en cours de traitement.
   analyzeFile(file: File) {
     const key = this.keyFor(file)
-    if (!this.state.has(key)) {
+    const existing = this.state.get(key)
+    if (existing?.status === "queued" || existing?.status === "processing") return
+    if (!existing || existing.status === "error") {
       this.state.set(key, {
         filename: file.name,
         pages: [],
         status: "queued",
         insertion: "none",
       })
+      this.emit()
+    }
+    else {
+      existing.status = "queued"
+      existing.pages = []
+      existing.error = undefined
+      existing.insertion = "none"
       this.emit()
     }
     this.queue.push(file)
@@ -201,16 +251,20 @@ class AnalysisStore {
   private async processQueue() {
     if (this.processing) return
     this.processing = true
+    const generation = this.generation
 
-    while (this.queue.length > 0) {
+    while (this.queue.length > 0 && generation === this.generation) {
       const file = this.queue.shift()!
-      await this.runAnalysis(file)
+      await this.runAnalysis(file, generation)
     }
 
-    this.processing = false
+    if (generation === this.generation) this.processing = false
   }
 
-  private async runAnalysis(file: File) {
+  private async runAnalysis(file: File, generation: number) {
+    if (generation !== this.generation) return
+    const controller = new AbortController()
+    this.activeController = controller
     const key = this.keyFor(file)
     const entry = this.state.get(key)
     if (entry) entry.status = "processing"
@@ -223,12 +277,14 @@ class AnalysisStore {
       const res = await fetch(`${SERVER_URL}/qualites-documents/analyze-stream`, {
         method: "POST",
         body: formData,
+        signal: controller.signal,
         // Même comportement que l'instance axios `api` (withCredentials:
         // true) : le cookie access_token doit être envoyé, sinon la route
         // (si protégée) répondrait 401 plutôt que de streamer.
         credentials: "include",
       })
 
+      if (generation !== this.generation) return
       if (!res.ok || !res.body) {
         throw new Error(`Requête d'analyse échouée (HTTP ${res.status})`)
       }
@@ -239,6 +295,10 @@ class AnalysisStore {
 
       while (true) {
         const { value, done } = await reader.read()
+        if (generation !== this.generation) {
+          await reader.cancel().catch(() => {})
+          return
+        }
         if (done) break
 
         buffer += decoder.decode(value, { stream: true })
@@ -261,25 +321,24 @@ class AnalysisStore {
         }
       }
 
+      if (generation !== this.generation) return
       const finalEntry = this.state.get(key)
       if (finalEntry && finalEntry.status === "processing") {
-        // Le flux s'est terminé sans event "file_done" explicite (ex:
-        // connexion coupée en fin de traitement) — on considère l'analyse
-        // terminée plutôt que de laisser la console bloquée en "en cours".
-        finalEntry.status = "done"
-        finalEntry.insertion = this.getFullText(finalEntry).trim()
-          ? "pending"
-          : "none"
-        this.recordExtractedText(key, finalEntry)
+        // Un flux coupé sans file_done ne doit jamais persister une qualité partielle.
+        finalEntry.status = "error"
+        finalEntry.error = "Analyse interrompue avant la fin du document. Relancez l'analyse."
         this.emit()
       }
     } catch (err) {
+      if (generation !== this.generation) return
       const errorEntry = this.state.get(key)
       if (errorEntry) {
         errorEntry.status = "error"
         errorEntry.error = err instanceof Error ? err.message : "Erreur inconnue"
         this.emit()
       }
+    } finally {
+      if (this.activeController === controller) this.activeController = null
     }
   }
 
@@ -314,6 +373,12 @@ class AnalysisStore {
         }
         p.status = "done"
         p.score = evt.score
+        p.blur = evt.blur
+        p.skew = evt.skew
+        p.noise_score = evt.noise_score
+        p.black_pixel_ratio = evt.black_pixel_ratio
+        p.entropy = evt.entropy
+        p.brightness = evt.brightness
         p.text = evt.text
         break
       }
@@ -412,13 +477,32 @@ class AnalysisStore {
     this.emit()
   }
 
+  // Qualités déjà calculées par le serveur pendant l'analyse manuelle.
+  // Ne transporte que les pages d'une analyse entièrement terminée.
+  getQualities(files: File[]): Array<Array<Record<string, number>>> {
+    return files.map((file) => {
+      const entry = this.state.get(this.keyFor(file))
+      if (entry?.status !== "done" || !entry.pages.length ||
+          entry.pages.some((page) => page.status !== "done")) return []
+      return entry.pages.map((page) => {
+        const metrics: Record<string, number> = { page: page.page }
+        for (const key of ["blur", "skew", "noise_score", "black_pixel_ratio", "entropy", "brightness", "score"] as const) {
+          const val = page[key]
+          if (typeof val === "number" && Number.isFinite(val)) metrics[key] = val
+        }
+        return metrics
+      })
+    })
+  }
+
   // Point d'entrée public : combine le texte déjà extrait de tous les
   // fichiers terminés et demande au backend un résumé + mots-clés sur
   // l'ensemble. Le nombre de mots-clés demandé est proportionnel à la
   // longueur du contenu (~1 mot-clé pour 20 mots), avec un plancher de 5
   // pour rester utile sur de courts documents.
   async generateSummaryKeywords() {
-    const texts = this.extractedTexts
+    const generation = this.generation
+    const texts = [...this.extractedTexts]
     if (texts.length === 0) return
 
     const totalWords = texts
@@ -455,6 +539,7 @@ class AnalysisStore {
         keywords?: string[] | null
       }
 
+      if (generation !== this.generation) return
       this.combined = {
         ...this.combined,
         summary: data.summary ?? undefined,
@@ -463,6 +548,7 @@ class AnalysisStore {
         keywordsStatus: data.keywords && data.keywords.length > 0 ? "pending" : "idle",
       }
     } catch (err) {
+      if (generation !== this.generation) return
       this.combined = {
         ...this.combined,
         summaryStatus: "error",
@@ -483,7 +569,8 @@ class AnalysisStore {
   // encore dans les fichiers fournis — voir MetadataSuggestion ci-dessus
   // pour le shape de réponse attendu.
   async generateMetadataSuggestions() {
-    const texts = this.extractedTexts
+    const generation = this.generation
+    const texts = [...this.extractedTexts]
     if (texts.length === 0) return
 
     this.combined = {
@@ -509,6 +596,7 @@ class AnalysisStore {
       }
 
       const data = (await res.json()) as MetadataSuggestion
+      if (generation !== this.generation) return
 
       // Chaque bannière n'apparaît que si les champs qu'elle consomme sont
       // effectivement présents dans la réponse — indépendamment l'une de
@@ -532,6 +620,7 @@ class AnalysisStore {
         titreMetadataStatus: hasTitreSuggestion ? "pending" : "idle",
       }
     } catch (err) {
+      if (generation !== this.generation) return
       this.combined = {
         ...this.combined,
         adminMetadataStatus: "error",
@@ -589,6 +678,8 @@ export function useDocumentAnalysis() {
   return {
     analyses: state,
     analyzeFile: (file: File) => analysisStore.analyzeFile(file),
+    getQualities: (files: File[]) => analysisStore.getQualities(files),
+    keyFor: (file: File) => analysisStore.keyFor(file),
     getFullText: (entry: FileAnalysis) => analysisStore.getFullText(entry),
     resolveInsertion: (key: string) => analysisStore.resolveInsertion(key),
     dismiss: (key: string) => analysisStore.dismiss(key),
@@ -606,4 +697,8 @@ export function useDocumentAnalysis() {
     resolveCombinedAdminMetadata: () => analysisStore.resolveCombinedAdminMetadata(),
     resolveCombinedTitreMetadata: () => analysisStore.resolveCombinedTitreMetadata(),
   }
+}
+// Accessible au formulaire de publication sans créer un second hook React.
+export function getAnalyzedDocumentQualities(files: File[]) {
+  return analysisStore.getQualities(files)
 }

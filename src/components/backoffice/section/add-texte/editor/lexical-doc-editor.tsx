@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  type CSSProperties,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -78,15 +79,15 @@ interface LexicalDocEditorProps {
 // tapé dans l'éditeur ET affiché dans la prévisualisation ne correspond pas
 // à ce que l'utilisateur a réellement saisi.
 const LEXICAL_CONTENT_CLASS = [
-  "lexical-content outline-none text-slate-800 text-sm leading-relaxed break-words overflow-wrap-anywhere",
-  "[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:first:mt-0",
-  "[&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-slate-900 [&_h3]:first:mt-0",
+  "lexical-content outline-none text-[var(--document-foreground)] text-sm leading-relaxed break-words overflow-wrap-anywhere",
+  "[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-[var(--document-foreground)] [&_h2]:first:mt-0",
+  "[&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-[var(--document-foreground)] [&_h3]:first:mt-0",
   "[&_p]:my-2 [&_p]:whitespace-pre-wrap [&_p:empty]:min-h-[1.5em]",
   "[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5",
   "[&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5",
   "[&_li]:my-0.5 [&_li]:whitespace-pre-wrap",
   "[&_li>p]:my-0",
-  "[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-cyan-700 [&_blockquote]:pl-3 [&_blockquote]:text-slate-500 [&_blockquote]:italic [&_blockquote]:whitespace-pre-wrap",
+  "[&_blockquote]:my-2 [&_blockquote]:border-l-2 [&_blockquote]:border-primary [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_blockquote]:italic [&_blockquote]:whitespace-pre-wrap",
   "[&_strong]:font-semibold",
   // ── Tableaux ──
   // "box-border" est essentiel ici : avec table-fixed, le navigateur
@@ -286,9 +287,9 @@ function EditorAppearanceMenu({
       {/* Couleur du texte */}
       <label
         title="Couleur du texte"
-        className="flex h-7 cursor-pointer items-center gap-1 rounded-md border border-foreground/20 px-1.5 hover:bg-slate-50"
+        className="flex h-7 cursor-pointer items-center gap-1 rounded-md border border-foreground/20 px-1.5 hover:bg-accent"
       >
-        <Baseline className="h-3.5 w-3.5 text-slate-500" />
+        <Baseline className="h-3.5 w-3.5 text-muted-foreground" />
         <input
           type="color"
           value={textColor}
@@ -300,9 +301,9 @@ function EditorAppearanceMenu({
       {/* Couleur de fond de la page */}
       <label
         title="Couleur de fond de la page"
-        className="flex h-7 cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 hover:bg-slate-50"
+        className="flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border bg-background px-1.5 hover:bg-accent"
       >
-        <PaintBucket className="h-3.5 w-3.5 text-slate-500" />
+        <PaintBucket className="h-3.5 w-3.5 text-muted-foreground" />
         <input
           type="color"
           value={pageBg}
@@ -312,6 +313,19 @@ function EditorAppearanceMenu({
       </label>
     </div>
   )
+}
+
+
+// La feuille de document possède une couleur indépendante du thème de l'application.
+// On choisit donc une couleur d'encre lisible sur ce fond, même en mode sombre.
+function readableDocumentForeground(background: string): string {
+  const hex = background.replace("#", "")
+  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return "#1e293b"
+  const channels = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const luminance = channels
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, index) => sum + c * [0.2126, 0.7152, 0.0722][index], 0)
+  return luminance > 0.179 ? "#1e293b" : "#f8fafc"
 }
 
 const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProps>(
@@ -365,7 +379,7 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
-      <div className="overflow-hidden rounded-lg border border-foreground/80 bg-background shadow-sm transition-all focus-within:border-cyan-600 focus-within:ring-2 focus-within:ring-cyan-600/25">
+      <div className="overflow-hidden rounded-lg border border-foreground/80 bg-background shadow-sm transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25">
         {/* ── Barre d'onglets ── */}
         <div className="flex items-center justify-between gap-2 border-b border-foreground/20 bg-background px-2 py-1.5">
           <div className="flex items-center gap-2">
@@ -376,13 +390,13 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
               <TabsList className="h-7 gap-2 bg-transparent p-0">
                 <TabsTrigger
                   value="editeur"
-                  className="h-7 rounded-md border border-b-4 border-slate-400 px-2.5 text-xs font-medium text-slate-500 data-[state=active]:bg-white data-[state=active]:text-cyan-700 data-[state=active]:shadow-sm"
+                  className="h-7 rounded-md border border-b-4 border-muted-foreground/40 px-2.5 text-xs font-medium text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
                 >
                   Éditeur
                 </TabsTrigger>
                 <TabsTrigger
                   value="apercu"
-                  className="h-7 rounded-md border border-b-4 border-slate-400 px-2.5 text-xs font-medium text-slate-500 data-[state=active]:bg-white data-[state=active]:text-cyan-700 data-[state=active]:shadow-sm"
+                  className="h-7 rounded-md border border-b-4 border-muted-foreground/40 px-2.5 text-xs font-medium text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm"
                 >
                   Prévisualisation
                 </TabsTrigger>
@@ -393,7 +407,7 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
               value={pageFormat}
               onValueChange={(v) => setPageFormat(v as PageFormat)}
             >
-              <SelectTrigger className="h-7 w-40 border-slate-200 bg-white text-xs text-slate-600 focus:ring-cyan-700/30">
+              <SelectTrigger className="h-7 w-40 border-border bg-background text-xs text-foreground focus:ring-primary/30">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -411,17 +425,17 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
                 type="button"
                 onClick={() => setShowMargins((v) => !v)}
                 className={[
-                  "h-7 rounded-md border border-b-3 border-slate-400 px-2 text-xs transition-colors",
+                  "h-7 rounded-md border border-b-3 border-muted-foreground/40 px-2 text-xs transition-colors",
                   showMargins
-                    ? "border-cyan-700 bg-cyan-700 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-foreground hover:bg-accent",
                 ].join(" ")}
               >
                 Marges
               </button>
               {showMargins && (
-                <div className="absolute top-8 left-0 z-10 w-56 rounded-md border border-slate-200 bg-white p-3 shadow-lg">
-                  <p className="mb-2 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                <div className="absolute top-8 left-0 z-10 w-56 rounded-md border border-border bg-background p-3 shadow-lg">
+                  <p className="mb-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                     Marges de la page (px)
                   </p>
                   <div className="grid grid-cols-2 gap-2">
@@ -435,7 +449,7 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
                     ).map(([key, label]) => (
                       <label
                         key={key}
-                        className="flex flex-col gap-0.5 text-[11px] text-slate-500"
+                        className="flex flex-col gap-0.5 text-[11px] text-muted-foreground"
                       >
                         {label}
                         <Input
@@ -449,7 +463,7 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
                               [key]: Number(e.target.value) || 0,
                             }))
                           }
-                          className="h-7 border-slate-200 px-2 text-xs"
+                          className="h-7 border-border px-2 text-xs"
                         />
                       </label>
                     ))}
@@ -476,7 +490,7 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
             en cours d'édition, effaçant tout ce qui a été ajouté entre
             temps (ex: une image) alors même que l'aperçu — qui lit un state
             React indépendant — resterait correct. D'où le décalage observé. ── */}
-        <div className="overflow-x-auto bg-slate-300 px-6 py-8">
+        <div className="overflow-x-auto bg-muted px-6 py-8">
           {/* Feuille A4 (ou autre format) — éditeur */}
           <div className={tab === "editeur" ? "" : "hidden"}>
             <div
@@ -491,7 +505,8 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
                   ),
                   ...pagePaddingStyle,
                   backgroundColor: pageBg,
-                }}
+                  "--document-foreground": readableDocumentForeground(pageBg),
+                } as CSSProperties}
                 className="relative cursor-text overflow-x-auto"
               >
                 <RichTextPlugin
@@ -503,7 +518,7 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
                   placeholder={
                     <p
                       style={{ left: margins.left, top: margins.top }}
-                      className="pointer-events-none absolute text-sm text-slate-300 select-none"
+                      className="pointer-events-none absolute text-sm text-muted-foreground/60 select-none"
                     >
                       {placeholder}
                     </p>
@@ -525,7 +540,7 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
                 />
               </div>
               {/* Étiquette format */}
-              <p className="mt-2 text-center text-[11px] text-slate-400">
+              <p className="mt-2 text-center text-[11px] text-muted-foreground">
                 {PAGE_FORMATS[pageFormat].label}
               </p>
             </div>
@@ -534,7 +549,7 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
           {/* ── Zone prévisualisation ── */}
           <div className={tab === "apercu" ? "" : "hidden"}>
             {isEmpty ? (
-              <p className="text-center text-sm text-slate-400">
+              <p className="text-center text-sm text-muted-foreground">
                 Rien à prévisualiser pour l'instant.
               </p>
             ) : (
@@ -550,7 +565,8 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
                     ),
                     ...pagePaddingStyle,
                     backgroundColor: pageBg,
-                  }}
+                    "--document-foreground": readableDocumentForeground(pageBg),
+                  } as CSSProperties}
                   className={
                     LEXICAL_CONTENT_CLASS +
                     " " +
@@ -559,7 +575,7 @@ const LexicalDocEditor = forwardRef<LexicalDocEditorHandle, LexicalDocEditorProp
                   }
                   dangerouslySetInnerHTML={{ __html: html }}
                 />
-                <p className="mt-2 text-center text-[11px] text-slate-400">
+                <p className="mt-2 text-center text-[11px] text-muted-foreground">
                   {PAGE_FORMATS[pageFormat].label}
                 </p>
               </div>

@@ -35,13 +35,20 @@ export const fetchDocumentsByTexteId = (texteId: string | number) =>
 // "files" y matche par nom + taille, donc on garde nom et taille identiques
 // pour que ce document ne soit pas considéré comme "nouveau" au moment du
 // save et donc dupliqué côté serveur).
-async function documentToFile(doc: DocumentType): Promise<File> {
-  const path = doc.chemin_fichier?.replace(/^\/+/, "") // évite un double "/"
-  const response = await api.get(`/${path}`, { responseType: "blob" })
+// Identité SQL préservée sans altérer les objets File ni leur nom.
+const linkedDocumentIds = new WeakMap<File, number>()
+export const getLinkedDocumentId = (file: File): number | undefined => linkedDocumentIds.get(file)
+
+async function documentToFile(texteId: string | number, doc: DocumentType): Promise<File> {
+  const response = await api.get(`/textes/${texteId}/documents/${doc.id}/file`, {
+    responseType: "blob",
+  })
   const blob: Blob = response.data
-  return new File([blob], doc.nom ?? "document", {
+  const file = new File([blob], doc.nom ?? "document", {
     type: doc.mime_type ?? blob.type,
   })
+  linkedDocumentIds.set(file, doc.id)
+  return file
 }
 
 // Version "prête à l'emploi" pour préremplir le state `files` du formulaire
@@ -61,18 +68,21 @@ export interface TexteDocumentsPrefillResult {
   files: File[]
   totalDocuments: number
   failedCount: number
+  failedDocumentIds: number[]
 }
 
 export const fetchTexteDocumentsAsFiles = async (
   texteId: string | number
 ): Promise<TexteDocumentsPrefillResult> => {
   const documents = await fetchDocumentsByTexteId(texteId)
-  const results = await Promise.allSettled(documents.map(documentToFile))
+  const results = await Promise.allSettled(documents.map((doc) => documentToFile(texteId, doc)))
 
   let failedCount = 0
-  results.forEach((r) => {
+  const failedDocumentIds: number[] = []
+  results.forEach((r, index) => {
     if (r.status === "rejected") {
       failedCount += 1
+      failedDocumentIds.push(documents[index].id)
       console.error("Impossible de récupérer un document existant :", r.reason)
     }
   })
@@ -81,8 +91,22 @@ export const fetchTexteDocumentsAsFiles = async (
     .filter((r): r is PromiseFulfilledResult<File> => r.status === "fulfilled")
     .map((r) => r.value)
 
-  return { files, totalDocuments: documents.length, failedCount }
+  return { files, totalDocuments: documents.length, failedCount, failedDocumentIds }
 }
+
+export interface MissingTexteDocument {
+  id: number
+  nom: string | null
+  chemin_relatif: string | null
+}
+
+export const fetchMissingTexteDocuments = (texteId: string | number) =>
+  api.get<MissingTexteDocument[]>(`/textes/${texteId}/documents/manquants`)
+    .then((response) => response.data)
+
+export const unlinkMissingTexteDocument = (texteId: string | number, documentId: number) =>
+  api.delete(`/textes/${texteId}/documents/${documentId}/dissocier-manquant`)
+    .then((response) => response.data)
 
 // ─── Documents orphelins (non liés à un texte) ──────────────────────────────
 export const fetchOrphanDocuments = () =>
@@ -118,3 +142,8 @@ export async function fetchQualitesDocument(
     throw new Error("Erreur lors du chargement des qualités")
   }
 }
+// Affichage des métriques dans le formulaire d'édition : permission page:add-texte.
+// Le backend vérifie que le document appartient bien au texte concerné.
+export const fetchTexteDocumentQualites = (texteId: string | number, documentId: number) =>
+  api.get<QualiteDocumentType[]>(`/textes/${texteId}/documents/${documentId}/qualites`)
+    .then((response) => response.data)

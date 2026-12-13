@@ -55,9 +55,14 @@ export const deleteConversationRequest = (id: number) =>
 export const deleteConversationsRequest = (ids: number[]) =>
   api.delete("/conversations", { data: { ids } }).then((r) => r.data)
 
-export const sendMessageRequest = (conversationId: number, contenu: string) =>
+export const sendMessageRequest = (
+  conversationId: number,
+  contenu: string,
+  texteIds?: number[]
+) =>
   api
     .post<ChatResponsePayload>(`/conversations/${conversationId}/messages`, {
       contenu,
+      ...(texteIds !== undefined ? { texte_ids: texteIds } : {}),
     })
     .then((r) => r.data)

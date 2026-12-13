@@ -144,7 +144,7 @@ const TabsNav = () => {
 const useTexte = () => {
   const { id } = useParams()
   const role = useAuthStore((s) => s.user?.role)
-  const isNormal = role === "normal"
+  const isNormal = !role || role === "normal"
 
   return useQuery<TexteType>({
     queryKey: ["texte", isNormal ? "public" : "prive", id],

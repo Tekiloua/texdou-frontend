@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Sparkles, Pencil, Filter, InfoIcon, FileText } from "lucide-react"
+import { Sparkles, Pencil, Filter, FileText } from "lucide-react"
 import { Link } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
@@ -46,20 +46,13 @@ import { useAuthStore } from "@/store/useAuthStore"
 const BTN_OUTLINE =
   "border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground"
 
+// Utilise les variables de thème plutôt que des couleurs claires figées.
 const STATUT_STYLES: Record<string, string> = {
-  "En vigueur": "bg-emerald-50 text-emerald-700 border-emerald-200",
-  Abrogé: "bg-muted text-muted-foreground border-border",
-  Suspendu: "bg-amber-50 text-amber-700 border-amber-200",
+  "En vigueur": "border-primary/30 bg-primary/10 text-primary",
+  "Abrogé": "border-border bg-muted text-muted-foreground",
+  "Suspendu": "border-secondary bg-secondary text-secondary-foreground",
 }
-
-const DOT_STYLES: Record<string, string> = {
-  "En vigueur": "bg-emerald-500",
-  Abrogé: "bg-muted-foreground",
-  Suspendu: "bg-amber-500",
-}
-
-const STATUT_STYLES_DEFAULT = "bg-muted text-muted-foreground border-border"
-const DOT_STYLES_DEFAULT = "bg-muted-foreground"
+const STATUT_STYLES_DEFAULT = "border-border bg-muted text-muted-foreground"
 
 export const TextesTable = React.memo(function TextesTable({
   items,
@@ -85,245 +78,131 @@ export const TextesTable = React.memo(function TextesTable({
   const ids = items.map((t) => t.id)
   const allChecked = ids.length > 0 && ids.every((id) => selected.has(id))
   const { user } = useAuthStore()
+  const canManage = user?.role !== "normal"
+  const columnCount = canManage ? 9 : 5
+
   return (
     <>
-      {/* Table — scroll vertical sur le tableau uniquement, en-tête fixe.
-          [&_[data-slot=table-container]]:overflow-visible neutralise le
-          wrapper overflow-x-auto interne du composant Table (shadcn) : sans
-          ça, ce wrapper devient lui-même un conteneur de scroll au sens CSS,
-          et le `sticky` de TableHeader s'accroche à LUI (qui ne scrolle
-          jamais, faute de hauteur limitée) plutôt qu'au div ci-dessous qui,
-          lui, scrolle réellement — d'où le header qui ne restait pas fixe. */}
-      <div
-        className={`mx-auto max-w-7xl rounded-xl border bg-card px-4 py-2 text-card-foreground shadow-sm`}
-      >
-        <div className="[&_[data-slot=table-container]]:overflow-visible">
-          <Table>
-            <TableHeader className="sticky top-0 z-10 bg-muted">
-              <TableRow className="hover:bg-transparent">
-                {user?.role != "normal" && (
-                  <TableHead className="w-7 pl-6">
+      <div className="mx-2 mb-3 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-sm sm:mx-4">
+        <div className="max-h-[70vh] overflow-auto [&_[data-slot=table-container]]:overflow-visible">
+          <Table className="w-full min-w-[1000px] border-collapse text-sm">
+            <TableHeader className="sticky top-0 z-20 bg-muted/95 backdrop-blur-sm">
+              <TableRow className="border-b border-border hover:bg-transparent">
+                {canManage && (
+                  <TableHead className="w-12 pl-5">
                     <Checkbox
                       checked={allChecked}
                       onCheckedChange={onToggleAll}
                       aria-label="Tout sélectionner"
-                      className="border-foreground/40 shadow-xs"
+                      className="border-foreground/40"
                     />
                   </TableHead>
                 )}
-                <TableHead></TableHead>
-                <TableHead className="font-medium">
-                  Titre
-                </TableHead>
-                <TableHead className="font-medium">
-                  Catégorie
-                </TableHead>
-                <TableHead className="font-medium">
-                  Statut
-                </TableHead>
-                <TableHead className="font-medium">
-                  Thème
-                </TableHead>
-                <TableHead className="font-medium">
-                  Mise en vigueur
-                </TableHead>
-                {/* {user?.role != "normal" && (
-                  <TableHead className="font-medium">
-                    Qualité Doc.
-                  </TableHead>
-                )} */}
-                {user?.role != "normal" && (
-                  <TableHead className="font-medium">
-                    Public
-                  </TableHead>
-                )}
-                {user?.role != "normal" && (
-                  <TableHead className="font-medium">
-                    RAG
-                  </TableHead>
-                )}
-                {user?.role != "normal" && (
-                  <TableHead className="font-medium">
-                    Action
-                  </TableHead>
-                )}
+                <TableHead className="min-w-64 font-semibold text-foreground">Titre</TableHead>
+                <TableHead className="min-w-32 font-semibold text-foreground">Catégorie</TableHead>
+                <TableHead className="min-w-36 font-semibold text-foreground">Statut</TableHead>
+                <TableHead className="min-w-48 font-semibold text-foreground">Thèmes</TableHead>
+                <TableHead className="min-w-32 whitespace-nowrap font-semibold text-foreground">Mise en vigueur</TableHead>
+                {canManage && <TableHead className="w-20 text-center font-semibold text-foreground">Public</TableHead>}
+                {canManage && <TableHead className="w-20 text-center font-semibold text-foreground">RAG</TableHead>}
+                {canManage && <TableHead className="w-28 text-right font-semibold text-foreground">Action</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {isApplyingFilters
                 ? Array.from({ length: 8 }).map((_, i) => (
-                    <TableRow
-                      key={`skeleton-${i}`}
-                    >
-                      <TableCell className="pl-6">
-                        <Skeleton className="size-4 rounded" />
-                      </TableCell>
-                      <TableCell></TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-32" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-20" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-5 w-20 rounded-full" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-16" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-20" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-4 w-12" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="size-4 rounded" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="size-4 rounded" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="size-6 rounded" />
-                      </TableCell>
+                    <TableRow key={`skeleton-${i}`}>
+                      {Array.from({ length: columnCount }).map((_, j) => (
+                        <TableCell key={j}><Skeleton className="h-5 w-4/5 rounded-md" /></TableCell>
+                      ))}
                     </TableRow>
                   ))
                 : items.map((t) => {
                     const checked = selected.has(t.id)
+                    const title = decodeTitle(t.titre)
                     return (
                       <React.Fragment key={t.id}>
-                        <TableRow
-                          className={cn(
-                            "transition-colors hover:bg-muted/50",
-                            checked && "bg-muted hover:bg-muted"
-                          )}
-                        >
-                          {user?.role != "normal" && (
-                            <TableCell className="pl-6 align-top">
+                        <TableRow className={cn("border-b-0 transition-colors hover:bg-muted/40", checked && "bg-primary/5 hover:bg-primary/10")}>
+                          {canManage && (
+                            <TableCell className="pl-5 align-middle">
                               <Checkbox
-                                className="border-foreground/40 shadow-xs"
+                                className="border-foreground/40"
                                 checked={checked}
                                 onCheckedChange={() => onToggleOne(t.id)}
-                                aria-label={`Sélectionner ${t.titre}`}
+                                aria-label={`Sélectionner ${title}`}
                               />
                             </TableCell>
                           )}
-                          <TableCell></TableCell>
-
-                          <Tooltip>
-                            <TooltipTrigger className="cursor-pointer">
-                              <TableCell className="align-top">
-                                <Link to={`/douane/texdou/${t.id}`}>
-                                  <button className="text-left text-sm leading-snug font-medium text-primary underline-offset-2 hover:text-primary/80 hover:underline">
-                                    {user?.role != "normal"
-                                      ? t.titre.length > 30
-                                        ? `${decodeTitle(t.titre).slice(0, 30)}…`
-                                        : decodeTitle(t.titre)
-                                      : t.titre.length > 60
-                                        ? `${decodeTitle(t.titre).slice(0, 60)}…`
-                                        : decodeTitle(t.titre)}
-                                  </button>
+                          <TableCell className="max-w-80 py-4 align-middle">
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Link
+                                  to={`/douane/texdou/${t.id}`}
+                                  className="block max-w-72 truncate font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                >
+                                  {title}
                                 </Link>
-                              </TableCell>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>{decodeTitle(t.titre)}</p>
-                            </TooltipContent>
-                          </Tooltip>
-
-                          <TableCell className="align-top text-sm text-muted-foreground">
-                            {t.categorie}
+                              </TooltipTrigger>
+                              <TooltipContent side="top" className="max-w-sm break-words">{title}</TooltipContent>
+                            </Tooltip>
                           </TableCell>
-                          <TableCell className="align-top">
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                "gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium",
-                                STATUT_STYLES[t.statut] ?? STATUT_STYLES_DEFAULT
-                              )}
-                            >
-                              <span
-                                className={cn(
-                                  "h-1.5 w-1.5 rounded-full",
-                                  DOT_STYLES[t.statut] ?? DOT_STYLES_DEFAULT
-                                )}
-                              />
+                          <TableCell className="align-middle text-muted-foreground">{t.categorie}</TableCell>
+                          <TableCell className="align-middle">
+                            <Badge variant="outline" className={cn("w-fit gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium", STATUT_STYLES[t.statut] ?? STATUT_STYLES_DEFAULT)}>
+                              <span className="size-1.5 rounded-full bg-current" />
                               {t.statut}
                             </Badge>
                           </TableCell>
-                          <Tooltip>
-                            <TooltipTrigger className="cursor-pointer">
-                              <TableCell className="align-top text-sm text-muted-foreground">
-                                {t.themes.length > 0
-                                  ? t.themes.join(", ").slice(0, 30) + "…"
-                                  : "—"}
-                              </TableCell>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>
-                                {t.themes.length > 0
-                                  ? t.themes.join(", ")
-                                  : "Aucun"}
-                              </p>
-                            </TooltipContent>
-                          </Tooltip>
-                          <TableCell className="align-top text-sm text-muted-foreground">
-                            {t.dateMiseEnVigueur || "—"}
+                          <TableCell className="max-w-56 align-middle">
+                            {t.themes.length ? (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span tabIndex={0} className="block max-w-52 cursor-help truncate text-muted-foreground underline decoration-dotted underline-offset-4">
+                                    {t.themes.join(", ")}
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" className="max-w-sm break-words">{t.themes.join(", ")}</TooltipContent>
+                              </Tooltip>
+                            ) : <span className="text-muted-foreground">—</span>}
                           </TableCell>
-                          {/* {user?.role != "normal" && (
-                            <TableCell>
-                              Bonne{" "}
-                              <InfoIcon className="ml-1 inline h-3 w-3 text-muted-foreground" />
-                            </TableCell>
-                          )} */}
-                          {user?.role != "normal" && (
-                            <TableCell>
+                          <TableCell className="whitespace-nowrap align-middle text-muted-foreground">{t.dateMiseEnVigueur || "—"}</TableCell>
+                          {canManage && (
+                            <TableCell className="text-center align-middle">
                               <Checkbox
-                                className="border-foreground/40 shadow-xs"
+                                className="mx-auto border-foreground/40"
                                 checked={t.publish === 1}
-                                onCheckedChange={() =>
-                                  onAskTogglePublish(t.id, t.titre, t.publish)
-                                }
+                                onCheckedChange={() => onAskTogglePublish(t.id, t.titre, t.publish)}
+                                aria-label={`Rendre public ${title}`}
                               />
                             </TableCell>
                           )}
-                          {user?.role != "normal" && (
-                            <TableCell>
+                          {canManage && (
+                            <TableCell className="text-center align-middle">
                               {t.hasDocuments ? (
                                 <Checkbox
-                                  className="border-foreground/40 shadow-xs"
+                                  className="mx-auto border-foreground/40"
                                   checked={t.rag === 1}
-                                  onCheckedChange={() =>
-                                    onAskToggleRag(t.id, t.titre, t.rag)
-                                  }
-                                  aria-label={`Inclure ${t.titre} dans le RAG`}
+                                  onCheckedChange={() => onAskToggleRag(t.id, t.titre, t.rag)}
+                                  aria-label={`Inclure ${title} dans le RAG`}
                                 />
-                              ) : (
-                                <span className="text-xs text-muted-foreground italic">
-                                  NonDispo
-                                </span>
-                              )}
+                              ) : <span className="text-xs text-muted-foreground italic">Non dispo.</span>}
                             </TableCell>
                           )}
-
-                          {user?.role != "normal" && (
-                            <TableCell className="align-top">
+                          {canManage && (
+                            <TableCell className="text-right align-middle">
                               <Link
                                 to={`/douane/backoffice/edit-texte/${t.id}`}
-                                className={`inline-flex h-8 w-12 items-center justify-center rounded-md transition-colors ${BTN_OUTLINE}`}
-                                title="Modifier ce texte"
-                                aria-label={`Modifier ${t.titre}`}
+                                className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${BTN_OUTLINE}`}
+                                aria-label={`Modifier ${title}`}
                               >
-                                Modifier
+                                <Pencil className="size-3.5" /> Modifier
                               </Link>
                             </TableCell>
                           )}
                         </TableRow>
-                        <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={11} className="p-0">
-                            <TexteDocumentsAccordion
-                              documents={documentsByTexte.get(t.id) ?? []}
-                            />
+                        <TableRow className="border-b bg-muted/10 hover:bg-muted/20">
+                          <TableCell colSpan={columnCount} className="px-0 py-0">
+                            <TexteDocumentsAccordion documents={documentsByTexte.get(t.id) ?? []} />
                           </TableCell>
                         </TableRow>
                       </React.Fragment>
@@ -334,26 +213,13 @@ export const TextesTable = React.memo(function TextesTable({
         </div>
       </div>
 
-      {/* Empty state */}
-      {items.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <Sparkles className="h-6 w-6" />
-          </div>
-          <p className="text-sm font-medium text-foreground">
-            Aucun texte ne correspond à ces filtres
-          </p>
-          <p className="max-w-sm text-sm text-muted-foreground">
-            Essayez d'ajuster votre recherche ou vos filtres, ou
-            réinitialisez-les pour revoir tous les textes.
-          </p>
-          <Button
-            variant="outline"
-            className={`mt-1 gap-2 ${BTN_OUTLINE}`}
-            onClick={onResetFilters}
-          >
-            <Filter className="h-4 w-4" />
-            Réinitialiser les filtres
+      {items.length === 0 && !isApplyingFilters && (
+        <div className="mx-4 flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed bg-card px-6 py-12 text-center">
+          {/* <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground"><Sparkles className="size-6" /></span> */}
+          <p className="text-sm font-medium">Aucun texte ne correspond à ces filtres</p>
+          <p className="max-w-sm text-sm text-muted-foreground">Ajustez votre recherche ou réinitialisez les filtres.</p>
+          <Button variant="outline" className={BTN_OUTLINE} onClick={onResetFilters}>
+            <Filter className="size-4" /> Réinitialiser les filtres
           </Button>
         </div>
       )}

@@ -6,7 +6,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { useAuthStore } from "@/store/useAuthStore"
+import { useAccess } from "@/hooks/use-access"
 import { SettingsDialog } from "./settings/settings-dialog"
 
 export function NavSecondary({
@@ -17,19 +17,19 @@ export function NavSecondary({
     title: string
     url: string
     icon: React.ReactNode
+    accessKey?: string
     roles?: readonly string[]
   }[]
 } & React.ComponentPropsWithoutRef<typeof SidebarGroup>) {
   const [settingsOpen, setSettingsOpen] = React.useState(false)
-  const { user } = useAuthStore()
-  const role = user?.role || "unknown"
+  const { canAccess } = useAccess()
 
   return (
     <SidebarGroup {...props}>
       <SidebarGroupContent>
         <SidebarMenu>
           {items
-            .filter((item) => item.roles?.includes(role))
+            .filter((item) => (canAccess("settings:apparence") || canAccess("settings:documents") || canAccess("settings:prompt") || canAccess("settings:env") || canAccess("settings:acces")))
             .map((item) => (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton
@@ -44,7 +44,9 @@ export function NavSecondary({
         </SidebarMenu>
       </SidebarGroupContent>
 
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      {settingsOpen && (
+        <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      )}
     </SidebarGroup>
   )
 }

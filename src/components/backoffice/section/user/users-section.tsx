@@ -1,4 +1,5 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
+import { llmQuotaApi } from "@/api/llm-quota"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   addUserRequest,
@@ -107,6 +108,48 @@ function TableSkeleton() {
   )
 }
 
+// ─── Réinitialisation manuelle du quota LLM (permission page:users) ───────
+function UserQuotaPanel() {
+  const client = useQueryClient()
+  const [target, setTarget] = useState<number | "all" | null>(null)
+  const { data: quotas = [], isError } = useQuery({ queryKey: ["llm-quota-users"], queryFn: llmQuotaApi.users })
+  const reset = useMutation({
+    mutationFn: (value: number | "all") => llmQuotaApi.reset(value === "all" ? { all_users: true } : { user_id: value }),
+    onSuccess: () => {
+      setTarget(null)
+      client.invalidateQueries({ queryKey: ["llm-quota-users"] })
+      client.invalidateQueries({ queryKey: ["llm-quota-me"] })
+    },
+  })
+  return (
+    <Card className="gap-3 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div><p className="text-sm font-semibold">Consommation LLM</p><p className="text-xs text-muted-foreground">Réinitialisation manuelle des compteurs individuels.</p></div>
+        <Button type="button" variant="outline" size="sm" disabled={quotas.length === 0} onClick={() => setTarget("all")}>Tout réinitialiser</Button>
+      </div>
+      {isError && <p role="alert" className="text-xs text-destructive">Impossible de charger les consommations.</p>}
+      <div className="max-h-52 overflow-auto divide-y rounded-md border">
+        {quotas.map((u) => (
+          <div key={u.user_id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+            <span className="min-w-0 truncate">{u.username || u.numero} ({u.numero}) · {u.tokens_used.toLocaleString("fr-FR")} tokens</span>
+            <Button type="button" variant="outline" size="sm" onClick={() => setTarget(u.user_id)}>Réinitialiser</Button>
+          </div>
+        ))}
+      </div>
+      {reset.isError && <p role="alert" className="text-xs text-destructive">Échec de la réinitialisation.</p>}
+      <AlertDialog open={target !== null} onOpenChange={(open) => { if (!open) setTarget(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>Confirmer la réinitialisation ?</AlertDialogTitle><AlertDialogDescription>Le compteur {target === "all" ? "de tous les utilisateurs" : "de cet utilisateur"} sera remis à zéro. L'historique reste conservé.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <Button type="button" disabled={reset.isPending} onClick={() => { if (target !== null) reset.mutate(target) }}>Confirmer</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </Card>
+  )
+}
+
 // ─── Composant principal ──────────────────────────────────────────────────────
 
 export const Users = () => {
@@ -196,7 +239,7 @@ export const Users = () => {
     if (!editingUser) return EMPTY_FORM
     return {
       username: editingUser.username ?? "",
-      numero: editingUser.numero,
+      numero: String(editingUser.numero),
       password: "",
       role: editingUser.role,
     }
@@ -234,6 +277,8 @@ export const Users = () => {
         onSubmit={handleSubmit}
         isPending={isPending}
       />
+
+      <UserQuotaPanel />
 
       <Card className="gap-0 overflow-hidden py-0">
         <UserFiltre onDeleteClick={() => setDeleteConfirmOpen(true)} />

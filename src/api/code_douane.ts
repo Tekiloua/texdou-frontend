@@ -25,6 +25,7 @@ export function getApiErrorMessage(error: unknown): string {
 export interface CodeArticle {
   id: number
   chapitre_id: number
+  section_id: number | null
   numero: string
   /** Intitulé facultatif (null si l'article n'a pas de titre) */
   titre: string | null
@@ -34,6 +35,15 @@ export interface CodeArticle {
   indexed_at: string | null
 }
 
+export interface CodeSection {
+  id: number
+  chapitre_id: number
+  numero: string
+  titre: string
+  description: string
+  articles: CodeArticle[]
+}
+
 export interface CodeChapitre {
   id: number
   titre_id: number
@@ -41,6 +51,7 @@ export interface CodeChapitre {
   titre: string
   description: string
   articles: CodeArticle[]
+  sections: CodeSection[]
 }
 
 export interface CodeTitre {
@@ -64,8 +75,16 @@ export interface ChapitrePayload {
   description: string
 }
 
+export interface SectionPayload {
+  chapitre_id: number
+  numero: string
+  titre: string
+  description: string
+}
+
 export interface ArticlePayload {
   chapitre_id: number
+  section_id?: number | null
   numero: string
   /** Facultatif : "" ou absent => le backend enregistre NULL */
   titre?: string | null
@@ -106,6 +125,14 @@ export const updateChapitreDouane = (id: number, data: ChapitrePayload) =>
 export const deleteChapitreDouane = (id: number) =>
   api.delete(`/code-douanes/chapitres/${id}`).then((r) => r.data)
 
+// ─── Sections ───────────────────────────────────────────────────────────────
+export const addSectionDouane = (data: SectionPayload) =>
+  api.post<CodeSection>("/code-douanes/sections", data).then((r) => r.data)
+export const updateSectionDouane = (id: number, data: SectionPayload) =>
+  api.put<CodeSection>(`/code-douanes/sections/${id}`, data).then((r) => r.data)
+export const deleteSectionDouane = (id: number) =>
+  api.delete(`/code-douanes/sections/${id}`).then((r) => r.data)
+
 // ─── Articles ───────────────────────────────────────────────────────────────
 export const addArticleDouane = (data: ArticlePayload) =>
   api.post<CodeArticle>("/code-douanes/articles", data).then((r) => r.data)
@@ -129,3 +156,13 @@ export const reindexCodeDouanesRequest = () =>
   api
     .post<{ scheduled: number }>("/code-douanes/reindex")
     .then((r) => r.data)
+
+export interface CodeIndexStatus {
+  collection: string
+  exists: boolean
+  chunks: number
+  articles: number
+}
+
+export const fetchCodeIndexStatus = () =>
+  api.get<CodeIndexStatus>("/code-douanes/index/status").then((r) => r.data)

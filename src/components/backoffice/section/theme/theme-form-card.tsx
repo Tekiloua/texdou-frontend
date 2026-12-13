@@ -80,7 +80,7 @@ export const ThemeFormCard = ({ flatRows }: ThemeFormCardProps) => {
   }
 
   return (
-    <Card className="h-fit lg:sticky lg:top-0 lg:col-span-1">
+    <Card className="h-fit w-full shadow-none">
       <CardHeader>
         <CardTitle className="text-base">Ajouter un thème</CardTitle>
         <CardDescription>
