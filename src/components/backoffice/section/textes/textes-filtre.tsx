@@ -175,9 +175,9 @@ export function TextesFiltre({
                   <SelectValue placeholder="RAG" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="tous">RAG : tous</SelectItem>
-                  <SelectItem value="inclus">RAG : inclus</SelectItem>
-                  <SelectItem value="exclus">RAG : exclus</SelectItem>
+                  <SelectItem value="tous">Indexation : tous</SelectItem>
+                  <SelectItem value="inclus">Indexés</SelectItem>
+                  <SelectItem value="exclus">Non indexés</SelectItem>
                 </SelectContent>
               </Select>
             )}

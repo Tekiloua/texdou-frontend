@@ -1,3 +1,4 @@
+import api from "@/api/client"
 "use client"
 
 import * as React from "react"
@@ -16,7 +17,6 @@ import {
   deleteTextes,
   updateTextePublish,
   fetchTextesInclusion,
-  toggleTexteInclusion,
   fetchTextes,
   fetchTextesPublics,
 } from "@/api/api"
@@ -245,6 +245,7 @@ export const TextesSection = () => {
   }
 
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
+  const [deleteVectorCopy, setDeleteVectorCopy] = React.useState(false)
   const [publishTarget, setPublishTarget] = React.useState<{
     id: string
     titre: string
@@ -263,8 +264,10 @@ export const TextesSection = () => {
   } | null>(null)
 
   const deleteMutation = useMutation({
-    mutationFn: (ids: string[]) => deleteTextes(ids),
-    onSuccess: () => {
+    mutationFn: (ids: string[]) => deleteTextes(ids, deleteVectorCopy),
+    onSuccess: (result) => {
+      if (result.vector_error) window.alert("Suppression SQL réussie, désindexation échouée : " + result.vector_error)
+      setDeleteVectorCopy(false)
       setSelected(new Set())
       setDeleteDialogOpen(false)
       queryClient.invalidateQueries({ queryKey: ["textes"] })
@@ -298,9 +301,12 @@ export const TextesSection = () => {
   // Inclusion des vecteurs Lexical, identifiés par texte_id (pas par PDF).
   const ragMutation = useMutation({
     mutationFn: async ({ id, nextValue }: { id: string; nextValue: 0 | 1 }) => {
-      await toggleTexteInclusion(Number(id), nextValue)
+      void nextValue
+      await api.post(`/chroma/textes-indexes/${id}/index`)
     },
+    onError: (error) => window.alert(String((error as {response?: {data?: {detail?: string}}}).response?.data?.detail || error)),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["chroma-autonomous"] })
       setRagTarget(null)
       queryClient.invalidateQueries({ queryKey: ["textes-inclusion"] })
     },
@@ -474,7 +480,7 @@ export const TextesSection = () => {
         onApply={applyFilters}
         isApplying={isApplyingFilters}
         selectedCount={selected.size}
-        onDeleteClick={() => setDeleteDialogOpen(true)}
+        onDeleteClick={() => { setDeleteVectorCopy(false); setDeleteDialogOpen(true) }}
         totalCount={filtered.length}
       />
 
@@ -518,6 +524,7 @@ export const TextesSection = () => {
               {selected.size > 1 ? "s" : ""}. Cette action est irréversible.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={deleteVectorCopy} onChange={e => setDeleteVectorCopy(e.target.checked)} /> Supprimer également la copie vectorielle</label>
           <AlertDialogFooter>
             <AlertDialogCancel
               disabled={deleteMutation.isPending}
@@ -580,19 +587,10 @@ export const TextesSection = () => {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {ragTarget?.nextValue === 1
-                ? "Inclure ce texte dans le RAG ?"
-                : "Exclure ce texte du RAG ?"}
+              Indexer ce texte ?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {ragTarget?.nextValue === 1
-                ? `Les chunks des documents liés à "${ragTarget?.titre}" seront de nouveau utilisés par le chatbot pour répondre aux questions.`
-                : `Les chunks des documents liés à "${ragTarget?.titre}" seront ignorés par le chatbot lors de la recherche de réponses, sans être supprimés.`}
-              {ragTarget && ragTarget.documentNames.length === 0 && (
-                <span className="mt-2 block text-amber-600">
-                  Aucun document indexé n'est actuellement lié à ce texte.
-                </span>
-              )}
+              Le contenu actuel de {ragTarget?.titre} sera copié dans ChromaDB. Une copie précédente sera remplacée.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

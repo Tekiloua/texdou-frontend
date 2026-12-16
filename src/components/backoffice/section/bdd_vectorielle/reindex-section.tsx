@@ -84,7 +84,7 @@ export function ReindexSection() {
           <div className="min-w-0">
             <CardTitle className="text-base">Reconstruire l'index des textes</CardTitle>
             <CardDescription className="mt-1 text-xs leading-relaxed">
-              Indexation manuelle des contenus Lexical depuis PostgreSQL. Les PDF et images associés ne sont pas indexés.
+              Recalcul des embeddings des chunks existants dans ChromaDB, sans lecture des textes SQL.
             </CardDescription>
           </div>
         </div>
@@ -128,13 +128,13 @@ export function ReindexSection() {
               </div>
               <div className="grid gap-2 md:grid-cols-2">
                 <ConfigRow label="Index actuel" model={data.indexed_embedding_model} url={data.indexed_embedding_url} />
-                <ConfigRow label="Configuration enregistrée" model={data.configured_embedding_model} url={data.configured_embedding_url} />
+                <ConfigRow label="Configuration utilisée" model={data.configured_embedding_model} url={data.configured_embedding_url} />
               </div>
             </div>
 
             {data.needs_reindex && (
               <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
-                La configuration a changé. L'ancien index reste utilisé jusqu'à la réussite de la reconstruction.
+                La nouvelle configuration d’embedding est utilisée immédiatement. Les anciens vecteurs restent présents et peuvent être incompatibles jusqu’à leur reconstruction.
               </p>
             )}
 
@@ -178,7 +178,7 @@ export function ReindexSection() {
             <AlertDialogHeader>
               <AlertDialogTitle>Lancer la réindexation ?</AlertDialogTitle>
               <AlertDialogDescription>
-                Les contenus Lexical SQL seront redécoupés et vectorisés avec le modèle configuré.
+                Les chunks existants seront vectorisés avec le modèle configuré, sans nouveau découpage.
                 L'ancienne collection restera active jusqu'à validation complète.
                 Cette opération peut générer des coûts OpenRouter.
               </AlertDialogDescription>

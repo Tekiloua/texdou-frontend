@@ -15,7 +15,6 @@ import {
   type TexteUpdatePayload,
 } from "@/api/api"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   AlertDialog,
   AlertDialogContent,
@@ -29,17 +28,20 @@ import {
 import { FileText, Send } from "lucide-react"
 import { toast } from "sonner"
 
-import type { TexteFormValues, RawClassificationItem, ReferenceCandidate } from "./types/types"
+import type {
+  TexteFormValues,
+  RawClassificationItem,
+  ReferenceCandidate,
+} from "./types/types"
 import { useAddTexteStore } from "./store/useAddTexteStore"
-import {
-  BTN_PRIMARY,
-  BTN_OUTLINE,
-  BTN_DESTRUCTIVE,
-} from "./helper/ui-helpers"
+import { BTN_PRIMARY, BTN_OUTLINE, BTN_DESTRUCTIVE } from "./helper/ui-helpers"
 
 import { TitreClassificationSection } from "./titre-classification-section"
 import { DocumentSection } from "./document-section"
-import { analysisStore, getAnalyzedDocumentQualities } from "./editor/useDocumentAnalysis"
+import {
+  analysisStore,
+  getAnalyzedDocumentQualities,
+} from "./editor/useDocumentAnalysis"
 import { InformationsComplementairesSection } from "./informations-complementaires-section"
 import { MotsClesResumeSection } from "./mots-cles-resume-section"
 import {
@@ -119,7 +121,7 @@ function AddTexteSession() {
   const resetStore = useAddTexteStore((s) => s.reset)
 
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [reindexLexical, setReindexLexical] = useState(false)
+  const reindexLexical = false
   // Lexical ne doit pas être monté AVANT le reset du store : sinon son plugin
   // initialHtml peut mémoriser le contenu de la session précédente.
   const [sessionReady, setSessionReady] = useState(false)
@@ -154,12 +156,19 @@ function AddTexteSession() {
   const operationFinishedRef = useRef(false)
 
   const completeOperation = () => {
-    if (operationFinishedRef.current || !streamDoneRef.current || !requestDoneRef.current) return
+    if (
+      operationFinishedRef.current ||
+      !streamDoneRef.current ||
+      !requestDoneRef.current
+    )
+      return
     operationFinishedRef.current = true
     setPublishStatus("success")
-    toast.success(operationModeRef.current === "update"
-      ? "Modifications et indexation confirmées"
-      : "Publication et indexation confirmées")
+    toast.success(
+      operationModeRef.current === "update"
+        ? "Modifications enregistrées"
+        : "Publication enregistrée"
+    )
   }
 
   const failOperation = (message: string) => {
@@ -178,7 +187,8 @@ function AddTexteSession() {
   const confirmHttpCompletion = () => {
     requestDoneRef.current = true
     if (!streamDoneRef.current && !operationFinishedRef.current) {
-      setPublishLines((prev) => [...prev,
+      setPublishLines((prev) => [
+        ...prev,
         "Sauvegarde et synchronisation confirmées par le serveur (suivi en direct indisponible ou incomplet).",
       ])
       streamDoneRef.current = true
@@ -194,28 +204,32 @@ function AddTexteSession() {
     requestDoneRef.current = false
     operationFinishedRef.current = false
     setPublishLines([])
-    ingestUnsubscribeRef.current = subscribeTextSaveProgress(operationId, (event) => {
-      if (event.type === "stream_error") {
-        // Le flux de suivi est distinct de la requête d'enregistrement :
-        // celle-ci reste la source de vérité sur la réussite de l'opération.
-        setPublishLines((prev) => [...prev,
-          "Suivi en direct interrompu ; vérification de la réponse du serveur…",
-        ])
-        return
+    ingestUnsubscribeRef.current = subscribeTextSaveProgress(
+      operationId,
+      (event) => {
+        if (event.type === "stream_error") {
+          // Le flux de suivi est distinct de la requête d'enregistrement :
+          // celle-ci reste la source de vérité sur la réussite de l'opération.
+          setPublishLines((prev) => [
+            ...prev,
+            "Suivi en direct interrompu ; vérification de la réponse du serveur…",
+          ])
+          return
+        }
+        if (event.type === "error") {
+          failOperation(event.message ?? "Échec de l'indexation RAG.")
+          return
+        }
+        const line = formatIngestProgressLine(event)
+        if (line) setPublishLines((prev) => [...prev, line])
+        if (event.type === "done") {
+          streamDoneRef.current = true
+          completeOperation()
+          ingestUnsubscribeRef.current?.()
+          ingestUnsubscribeRef.current = null
+        }
       }
-      if (event.type === "error") {
-        failOperation(event.message ?? "Échec de l'indexation RAG.")
-        return
-      }
-      const line = formatIngestProgressLine(event)
-      if (line) setPublishLines((prev) => [...prev, line])
-      if (event.type === "done") {
-        streamDoneRef.current = true
-        completeOperation()
-        ingestUnsubscribeRef.current?.()
-        ingestUnsubscribeRef.current = null
-      }
-    })
+    )
   }
 
   // Coupe proprement le flux SSE si le composant est démonté pendant qu'il
@@ -274,7 +288,8 @@ function AddTexteSession() {
 
   const referencesPrefilledRef = useRef(false)
   useEffect(() => {
-    if (!isEditMode || !referencesLoaded || referencesPrefilledRef.current) return
+    if (!isEditMode || !referencesLoaded || referencesPrefilledRef.current)
+      return
     const mapped = new Map<string, ReferenceCandidate>()
     for (const reference of existingReferences ?? []) {
       if (reference.texte_lie_id == null) continue
@@ -294,8 +309,18 @@ function AddTexteSession() {
 
   const themesPrefilledRef = useRef(false)
   useEffect(() => {
-    if (!isEditMode || !existingTexte || !availableThemes || themesPrefilledRef.current) return
-    const names = new Set((existingTexte.themes ?? []).map((name: string) => name.trim().toLowerCase()))
+    if (
+      !isEditMode ||
+      !existingTexte ||
+      !availableThemes ||
+      themesPrefilledRef.current
+    )
+      return
+    const names = new Set(
+      (existingTexte.themes ?? []).map((name: string) =>
+        name.trim().toLowerCase()
+      )
+    )
     const ids = new Set<string>()
     const scan = (items: RawClassificationItem[]) => {
       for (const item of items) {
@@ -318,12 +343,14 @@ function AddTexteSession() {
       dateMiseEnVigueur: existingTexte.date_mise_en_vigueur
         ? String(existingTexte.date_mise_en_vigueur).slice(0, 10)
         : "",
-      signataires: existingTexte.signataires?.length ? existingTexte.signataires.map(
+      signataires: existingTexte.signataires?.length
+        ? existingTexte.signataires.map(
             (s: { nom?: string | null; titre?: string | null }) => ({
               nom: s.nom ?? "",
               titre: s.titre ?? "",
             })
-          ) : [{ nom: "", titre: "" }],
+          )
+        : [{ nom: "", titre: "" }],
       motsCles: existingTexte.mots_cles ?? "",
     })
 
@@ -486,7 +513,8 @@ function AddTexteSession() {
       files: File[]
       references: TexteReferenceInputPayload[]
       liensUtiles: LienUtileInputPayload[]
-    }) => addTexte(payload, files, references, liensUtiles, qualites, operationId),
+    }) =>
+      addTexte(payload, files, references, liensUtiles, qualites, operationId),
     onSuccess: () => {
       if (!operationFinishedRef.current) setSubmitError(null)
       confirmHttpCompletion()
@@ -625,7 +653,11 @@ function AddTexteSession() {
         categorie_id: categorieId,
         statut_id: statutId,
         ...(themesPrefilledRef.current
-          ? { theme_ids: Array.from(themes).map(Number).filter((n) => Number.isFinite(n)) }
+          ? {
+              theme_ids: Array.from(themes)
+                .map(Number)
+                .filter((n) => Number.isFinite(n)),
+            }
           : {}),
       }
 
@@ -710,8 +742,14 @@ function AddTexteSession() {
   // En mode édition, on demande toujours confirmation avant d'enregistrer.
   // En mode création on publie directement (comportement inchangé).
   const onSubmit = handleSubmit((values) => {
-    if (!values.signataires.length || values.signataires.some(s => !s.nom.trim() || s.nom.trim().toLowerCase() === "vide")) {
-      toast.error("Renseignez le nom de chaque signataire (au moins un)."); return
+    if (
+      !values.signataires.length ||
+      values.signataires.some(
+        (s) => !s.nom.trim() || s.nom.trim().toLowerCase() === "vide"
+      )
+    ) {
+      toast.error("Renseignez le nom de chaque signataire (au moins un).")
+      return
     }
     if (isEditMode) {
       setPendingValues(values)
@@ -807,7 +845,10 @@ function AddTexteSession() {
               <Button
                 type="button"
                 onClick={onSubmit}
-                disabled={isSaving || (isEditMode && (!hasPrefilled || documentsLoading))}
+                disabled={
+                  isSaving ||
+                  (isEditMode && (!hasPrefilled || documentsLoading))
+                }
                 className={`gap-1.5 ${BTN_PRIMARY}`}
               >
                 <Send className="h-4 w-4" />
@@ -845,23 +886,6 @@ function AddTexteSession() {
             titreError={Boolean(errors.titre)}
           />
 
-          {isEditMode && (
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-4 shadow-xs">
-              <Checkbox
-                checked={reindexLexical}
-                onCheckedChange={(value) => setReindexLexical(value === true)}
-                aria-label="Réindexer le contenu du texte dans ChromaDB"
-              />
-              <span className="space-y-1">
-                <span className="block text-sm font-medium">Réindexer le contenu du texte</span>
-                <span className="block text-xs text-muted-foreground">
-                  Décoché : enregistrement SQL uniquement. Coché : les anciens vecteurs Lexical
-                  sont remplacés, même si le contenu n’a pas changé. Les PDF liés ne sont jamais indexés.
-                </span>
-              </span>
-            </label>
-          )}
-
           {/* 2. Document principal — éditeur agrandi, pleine largeur */}
           <DocumentSection isEditMode={isEditMode} />
 
@@ -897,7 +921,9 @@ function AddTexteSession() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isSaving} className={BTN_OUTLINE}>Annuler</AlertDialogCancel>
+            <AlertDialogCancel disabled={isSaving} className={BTN_OUTLINE}>
+              Annuler
+            </AlertDialogCancel>
             <Button
               onClick={confirmSave}
               disabled={isSaving}
@@ -925,10 +951,7 @@ function AddTexteSession() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel
-              onClick={cancelLeave}
-              className={BTN_OUTLINE}
-            >
+            <AlertDialogCancel onClick={cancelLeave} className={BTN_OUTLINE}>
               Annuler
             </AlertDialogCancel>
             <AlertDialogAction

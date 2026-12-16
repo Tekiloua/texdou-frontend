@@ -93,7 +93,12 @@ import {
 import { useAccess, ACCESS_QUERY_KEY } from "@/hooks/use-access"
 import { modelesApi, type ModelUsage, type ModeleChange } from "@/api/modeles"
 import { llmQuotaApi } from "@/api/llm-quota"
-import { promptsApi, type PromptEntry, type PromptVersion, type PromptName } from "@/api/prompts"
+import {
+  promptsApi,
+  type PromptEntry,
+  type PromptVersion,
+  type PromptName,
+} from "@/api/prompts"
 
 // ─── Contrôle d'accès par rôle ──────────────────────────────────────────────
 // Les droits viennent de la matrice en base (hook useAccess) ; `roles` ci-dessous
@@ -104,12 +109,7 @@ type Role = "normal" | "admin" | "expert"
 // Volontairement réduit par rapport aux paramètres de Claude.ai : seules les
 // sections pertinentes pour ce projet sont gardées.
 // L'ordre du tableau = l'ordre dans la sidebar.
-type SettingsSectionId =
-  | "apparence"
-  | "documents"
-  | "prompt"
-  | "env"
-  | "acces"
+type SettingsSectionId = "apparence" | "documents" | "prompt" | "env" | "acces"
 
 const SETTINGS_SECTIONS: {
   id: SettingsSectionId
@@ -204,9 +204,9 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
         {/* ── Navigation ── */}
         <nav
           aria-label="Sections des paramètres"
-          className="flex shrink-0 gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar p-2 text-sidebar-foreground md:w-60 md:flex-col md:overflow-y-auto md:overflow-x-visible md:border-b-0 md:border-r md:p-3"
+          className="flex shrink-0 gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar p-2 text-sidebar-foreground md:w-60 md:flex-col md:overflow-x-visible md:overflow-y-auto md:border-r md:border-b-0 md:p-3"
         >
-          <p className="hidden px-2 pb-2 pt-1 text-sm font-medium text-sidebar-foreground md:block">
+          <p className="hidden px-2 pt-1 pb-2 text-sm font-medium text-sidebar-foreground md:block">
             Paramètres
           </p>
           {visibleSections.map((section) => (
@@ -218,7 +218,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
               onClick={() => setActiveSection(section.id)}
               aria-current={current?.id === section.id ? "page" : undefined}
               className={cn(
-                "shrink-0 cursor-pointer justify-start gap-2 whitespace-nowrap border",
+                "shrink-0 cursor-pointer justify-start gap-2 border whitespace-nowrap",
                 current?.id === section.id
                   ? "border-transparent bg-primary font-medium text-primary-foreground shadow-xs hover:bg-primary/90"
                   : "border-transparent text-sidebar-foreground/80 hover:border-border"
@@ -339,10 +339,18 @@ function errorMessage(error: unknown, fallback: string): string {
 
 type ThemeMode = "light" | "dark" | "system"
 
-const THEME_MODES: { value: ThemeMode; label: string; icon: React.ReactNode }[] = [
+const THEME_MODES: {
+  value: ThemeMode
+  label: string
+  icon: React.ReactNode
+}[] = [
   { value: "light", label: "Clair", icon: <SunIcon className="size-4" /> },
   { value: "dark", label: "Sombre", icon: <MoonIcon className="size-4" /> },
-  { value: "system", label: "Système", icon: <MonitorIcon className="size-4" /> },
+  {
+    value: "system",
+    label: "Système",
+    icon: <MonitorIcon className="size-4" />,
+  },
 ]
 
 function usePrefersDark(mode: ThemeMode): boolean {
@@ -466,7 +474,9 @@ function ApparenceSection() {
                       : "border-foreground/20 hover:border-foreground/40"
                   )}
                 >
-                  <ThemeSwatch preview={isDark ? t.preview.dark : t.preview.light} />
+                  <ThemeSwatch
+                    preview={isDark ? t.preview.dark : t.preview.light}
+                  />
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-sm font-medium">
                       {t.label}
@@ -499,36 +509,42 @@ function ApparenceSection() {
             aria-label="Design de l’icône du chatbot"
             className="grid grid-cols-2 gap-3 sm:grid-cols-4"
           >
-            {CHATBOT_ICON_VARIANTS.map(({ id, label, description, Component }) => {
-              const active = iconVariant === id
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  aria-label={`${label} — ${description}`}
-                  onClick={() => setIconVariant(id)}
-                  className={cn(
-                    "relative flex cursor-pointer flex-col items-center gap-2 rounded-lg border bg-card px-2 py-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                    active
-                      ? "border-primary ring-2 ring-primary/25"
-                      : "border-foreground/20 hover:border-foreground/40"
-                  )}
-                >
-                  {active && (
-                    <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                      <CheckIcon className="size-3" weight="bold" />
+            {CHATBOT_ICON_VARIANTS.map(
+              ({ id, label, description, Component }) => {
+                const active = iconVariant === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={`${label} — ${description}`}
+                    onClick={() => setIconVariant(id)}
+                    className={cn(
+                      "relative flex cursor-pointer flex-col items-center gap-2 rounded-lg border bg-card px-2 py-4 text-center transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
+                      active
+                        ? "border-primary ring-2 ring-primary/25"
+                        : "border-foreground/20 hover:border-foreground/40"
+                    )}
+                  >
+                    {active && (
+                      <span className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        <CheckIcon className="size-3" weight="bold" />
+                      </span>
+                    )}
+                    <span className="flex size-16 items-center justify-center rounded-xl bg-primary/10">
+                      <Component className="size-12 text-primary" />
                     </span>
-                  )}
-                  <span className="flex size-16 items-center justify-center rounded-xl bg-primary/10">
-                    <Component className="size-12 text-primary" />
-                  </span>
-                  <span className="text-sm font-medium text-foreground">{label}</span>
-                  <span className="text-xs text-muted-foreground">{description}</span>
-                </button>
-              )
-            })}
+                    <span className="text-sm font-medium text-foreground">
+                      {label}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {description}
+                    </span>
+                  </button>
+                )
+              }
+            )}
           </div>
         </CardContent>
       </Card>
@@ -550,25 +566,42 @@ const PROMPT_DESCRIPTIONS: Record<PromptName, string> = {
   chunking: "Découpage du texte en chunks. {texte} contient le document.",
   summary: "Résumé juridique. {texte} contient le document.",
   keywords: "Extraction de mots-clés. {texte} et {nombre} sont injectés.",
-  metadata: "Extraction des métadonnées juridiques. {texte} contient le document.",
+  metadata:
+    "Extraction des métadonnées juridiques. {texte} contient le document.",
 }
 
 function formatDateTime(value: string | null): string {
   if (!value) return "Défaut installé"
-  return new Date(value).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })
+  return new Date(value).toLocaleString("fr-FR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  })
 }
 
 // Comparaison de deux versions : les tokens gardent les espaces et la ponctuation.
 // Un second passage au caractère précise les modifications à l'intérieur des mots.
 type PromptDiffPart = { type: "same" | "added" | "removed"; text: string }
 
-function diffSequence(before: string[], after: string[], limit = 120000): PromptDiffPart[] {
+function diffSequence(
+  before: string[],
+  after: string[],
+  limit = 120000
+): PromptDiffPart[] {
   // Conserver les sections identiques avant et après le changement.
   let prefix = 0
-  while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) prefix++
+  while (
+    prefix < before.length &&
+    prefix < after.length &&
+    before[prefix] === after[prefix]
+  )
+    prefix++
   let suffix = 0
-  while (suffix < before.length - prefix && suffix < after.length - prefix &&
-    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix++
+  while (
+    suffix < before.length - prefix &&
+    suffix < after.length - prefix &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  )
+    suffix++
   const a = before.slice(prefix, before.length - suffix)
   const b = after.slice(prefix, after.length - suffix)
   const parts: PromptDiffPart[] = []
@@ -580,17 +613,35 @@ function diffSequence(before: string[], after: string[], limit = 120000): Prompt
   }
   push("same", before.slice(0, prefix).join(""))
   if (a.length && b.length && a.length * b.length <= limit) {
-    const dp = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1))
+    const dp = Array.from(
+      { length: a.length + 1 },
+      () => new Uint32Array(b.length + 1)
+    )
     for (let i = a.length - 1; i >= 0; i--) {
       for (let j = b.length - 1; j >= 0; j--) {
-        dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+        dp[i][j] =
+          a[i] === b[j]
+            ? dp[i + 1][j + 1] + 1
+            : Math.max(dp[i + 1][j], dp[i][j + 1])
       }
     }
-    let i = 0, j = 0
+    let i = 0,
+      j = 0
     while (i < a.length || j < b.length) {
-      if (i < a.length && j < b.length && a[i] === b[j]) { push("same", a[i]); i++; j++ }
-      else if (j < b.length && (i === a.length || dp[i][j + 1] >= dp[i + 1][j])) { push("added", b[j]); j++ }
-      else { push("removed", a[i]); i++ }
+      if (i < a.length && j < b.length && a[i] === b[j]) {
+        push("same", a[i])
+        i++
+        j++
+      } else if (
+        j < b.length &&
+        (i === a.length || dp[i][j + 1] >= dp[i + 1][j])
+      ) {
+        push("added", b[j])
+        j++
+      } else {
+        push("removed", a[i])
+        i++
+      }
     }
   } else {
     push("removed", a.join(""))
@@ -601,7 +652,8 @@ function diffSequence(before: string[], after: string[], limit = 120000): Prompt
 }
 
 function promptDiff(before: string, after: string): PromptDiffPart[] {
-  const words = (text: string) => text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? []
+  const words = (text: string) =>
+    text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? []
   const first = diffSequence(words(before), words(after))
   const result: PromptDiffPart[] = []
   const push = (type: PromptDiffPart["type"], text: string) => {
@@ -614,70 +666,150 @@ function promptDiff(before: string, after: string): PromptDiffPart[] {
   for (let i = 0; i < first.length; i++) {
     const part = first[i]
     const next = first[i + 1]
-    if (next && part.type !== "same" && next.type !== "same" && part.type !== next.type &&
-      part.text.length * next.text.length <= 120000) {
+    if (
+      next &&
+      part.type !== "same" &&
+      next.type !== "same" &&
+      part.type !== next.type &&
+      part.text.length * next.text.length <= 120000
+    ) {
       const older = part.type === "removed" ? part.text : next.text
       const newer = part.type === "added" ? part.text : next.text
-      for (const change of diffSequence(Array.from(older), Array.from(newer))) push(change.type, change.text)
+      for (const change of diffSequence(Array.from(older), Array.from(newer)))
+        push(change.type, change.text)
       i++
     } else push(part.type, part.text)
   }
   return result
 }
 
-function PromptVersionDiff({ before, after, fromVersion, toVersion }: {
-  before: string; after: string; fromVersion: number | null; toVersion: number
+function PromptVersionDiff({
+  before,
+  after,
+  fromVersion,
+  toVersion,
+}: {
+  before: string
+  after: string
+  fromVersion: number | null
+  toVersion: number
 }) {
-  const changes = React.useMemo(() => promptDiff(before, after), [before, after])
-  const additions = changes.filter((part) => part.type === "added").reduce((sum, part) => sum + part.text.length, 0)
-  const removals = changes.filter((part) => part.type === "removed").reduce((sum, part) => sum + part.text.length, 0)
+  const changes = React.useMemo(
+    () => promptDiff(before, after),
+    [before, after]
+  )
+  const additions = changes
+    .filter((part) => part.type === "added")
+    .reduce((sum, part) => sum + part.text.length, 0)
+  const removals = changes
+    .filter((part) => part.type === "removed")
+    .reduce((sum, part) => sum + part.text.length, 0)
   return (
-    <div className="mt-2 w-full rounded-md border bg-background" aria-label={`Différences de la version ${toVersion}`}>
+    <div
+      className="mt-2 w-full rounded-md border bg-background"
+      aria-label={`Différences de la version ${toVersion}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-xs text-muted-foreground">
-        <span>Comparaison {fromVersion === null ? "avec un texte vide" : `v${fromVersion}`} → {toVersion === 0 ? "Défaut" : `v${toVersion}`}</span>
-        <span><span className="font-medium text-emerald-700 dark:text-emerald-400">+{additions}</span>{" · "}<span className="font-medium text-red-700 dark:text-red-400">−{removals}</span> caractères</span>
+        <span>
+          Comparaison{" "}
+          {fromVersion === null ? "avec un texte vide" : `v${fromVersion}`} →{" "}
+          {toVersion === 0 ? "Défaut" : `v${toVersion}`}
+        </span>
+        <span>
+          <span className="font-medium text-emerald-700 dark:text-emerald-400">
+            +{additions}
+          </span>
+          {" · "}
+          <span className="font-medium text-red-700 dark:text-red-400">
+            −{removals}
+          </span>{" "}
+          caractères
+        </span>
       </div>
-      <div className="max-h-80 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs leading-relaxed">
-        {changes.map((part, index) => <span key={index} className={
-          part.type === "added" ? "rounded-sm bg-emerald-200 text-emerald-950 dark:bg-emerald-800/70 dark:text-emerald-100" :
-          part.type === "removed" ? "rounded-sm bg-red-200 text-red-950 line-through dark:bg-red-800/70 dark:text-red-100" : ""
-        }>{part.text}</span>)}
+      <div className="max-h-80 overflow-auto p-3 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+        {changes.map((part, index) => (
+          <span
+            key={index}
+            className={
+              part.type === "added"
+                ? "rounded-sm bg-emerald-200 text-emerald-950 dark:bg-emerald-800/70 dark:text-emerald-100"
+                : part.type === "removed"
+                  ? "rounded-sm bg-red-200 text-red-950 line-through dark:bg-red-800/70 dark:text-red-100"
+                  : ""
+            }
+          >
+            {part.text}
+          </span>
+        ))}
       </div>
       <div className="flex gap-4 border-t px-3 py-2 text-xs text-muted-foreground">
-        <span><span className="mr-1 rounded-sm bg-emerald-200 px-1 text-emerald-950 dark:bg-emerald-800 dark:text-emerald-100">Ajout</span> vert</span>
-        <span><span className="mr-1 rounded-sm bg-red-200 px-1 text-red-950 line-through dark:bg-red-800 dark:text-red-100">Retrait</span> rouge</span>
+        <span>
+          <span className="mr-1 rounded-sm bg-emerald-200 px-1 text-emerald-950 dark:bg-emerald-800 dark:text-emerald-100">
+            Ajout
+          </span>{" "}
+          vert
+        </span>
+        <span>
+          <span className="mr-1 rounded-sm bg-red-200 px-1 text-red-950 line-through dark:bg-red-800 dark:text-red-100">
+            Retrait
+          </span>{" "}
+          rouge
+        </span>
       </div>
     </div>
   )
 }
 
 function PromptSection() {
-  const { data: entries = [], isLoading, error, refetch } = useQuery({
+  const {
+    data: entries = [],
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["prompts"],
     queryFn: promptsApi.list,
     staleTime: 0,
     refetchOnMount: "always",
   })
 
-  if (isLoading) return <div className="space-y-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-72 w-full" /></div>
-  if (error) return (
-    <Alert variant="destructive"><WarningCircleIcon /><AlertDescription>
-      Impossible de charger les prompts depuis PostgreSQL. <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button>
-    </AlertDescription></Alert>
-  )
+  if (isLoading)
+    return (
+      <div className="space-y-3">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-72 w-full" />
+      </div>
+    )
+  if (error)
+    return (
+      <Alert variant="destructive">
+        <WarningCircleIcon />
+        <AlertDescription>
+          Impossible de charger les prompts depuis PostgreSQL.{" "}
+          <Button size="sm" variant="outline" onClick={() => refetch()}>
+            Réessayer
+          </Button>
+        </AlertDescription>
+      </Alert>
+    )
 
   return (
     <div className="space-y-6">
       <div className="space-y-1">
         <h3 className="text-lg font-semibold">Prompts IA</h3>
         <p className="text-sm text-muted-foreground">
-          Les sept prompts sont affichés ci-dessous, regroupés par fonctionnalité.
-          Chaque enregistrement crée une version SQL ; restaurer une version en crée une nouvelle.
+          Les sept prompts sont affichés ci-dessous, regroupés par
+          fonctionnalité. Chaque enregistrement crée une version SQL ; restaurer
+          une version en crée une nouvelle.
         </p>
       </div>
       {PROMPT_GROUPS.map((group) => (
-        <section key={group.title} className="space-y-3" aria-label={group.title}>
-          <h4 className="border-b pb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <section
+          key={group.title}
+          className="space-y-3"
+          aria-label={group.title}
+        >
+          <h4 className="border-b pb-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
             {group.title}
           </h4>
           <div className="space-y-4">
@@ -701,14 +833,19 @@ function PromptEditor({ entry }: { entry: PromptEntry }) {
   const activeVersion = activeEntry?.version
   const [draft, setDraft] = React.useState<string | undefined>(undefined)
   const [historyOpen, setHistoryOpen] = React.useState(false)
-  const [comparedVersion, setComparedVersion] = React.useState<number | null>(null)
-  const [versionARestaurer, setVersionARestaurer] = React.useState<PromptVersion | null>(null)
+  const [comparedVersion, setComparedVersion] = React.useState<number | null>(
+    null
+  )
+  const [versionARestaurer, setVersionARestaurer] =
+    React.useState<PromptVersion | null>(null)
   const [savedVersion, setSavedVersion] = React.useState<number | null>(null)
   const [requestError, setRequestError] = React.useState<string | null>(null)
 
   const value = draft ?? activeContent
   const isDirty = draft !== undefined && draft !== activeContent
-  const missing = (entry.required ?? []).filter((p) => !value.includes(`{${p}}`))
+  const missing = (entry.required ?? []).filter(
+    (p) => !value.includes(`{${p}}`)
+  )
   const canSave = isDirty && missing.length === 0 && value.trim().length > 0
 
   const saveMutation = useMutation({
@@ -730,7 +867,10 @@ function PromptEditor({ entry }: { entry: PromptEntry }) {
       setSavedVersion(result.version)
       setRequestError(null)
     },
-    onError: (err) => { setVersionARestaurer(null); setRequestError(explainPromptError(err)) },
+    onError: (err) => {
+      setVersionARestaurer(null)
+      setRequestError(explainPromptError(err))
+    },
   })
 
   function handleSave() {
@@ -756,32 +896,59 @@ function PromptEditor({ entry }: { entry: PromptEntry }) {
       <CardContent className="space-y-3">
         <Textarea
           value={value}
-          onChange={(e) => { setDraft(e.target.value); setSavedVersion(null) }}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            setSavedVersion(null)
+          }}
           onKeyDown={handleKeyDown}
           spellCheck={false}
           aria-label={`Prompt ${entry.label}`}
           aria-invalid={missing.length > 0}
           disabled={saveMutation.isPending || restoreMutation.isPending}
-          className={cn(FIELD_CLASS, "max-h-[60dvh] min-h-48 resize-y font-mono text-sm leading-relaxed")}
+          className={cn(
+            FIELD_CLASS,
+            "max-h-[60dvh] min-h-48 resize-y font-mono text-sm leading-relaxed"
+          )}
         />
         {missing.length > 0 && (
-          <Alert variant="destructive"><WarningCircleIcon /><AlertDescription>
-            Variables obligatoires : {missing.map((name) => `{${name}}`).join(", ")}
-          </AlertDescription></Alert>
+          <Alert variant="destructive">
+            <WarningCircleIcon />
+            <AlertDescription>
+              Variables obligatoires :{" "}
+              {missing.map((name) => `{${name}}`).join(", ")}
+            </AlertDescription>
+          </Alert>
         )}
         <p className="text-xs text-muted-foreground">
-          Pour écrire des accolades JSON littérales, utilise <code>{"{{"}</code> et <code>{"}}"}</code>.
+          Pour écrire des accolades JSON littérales, utilise <code>{"{{"}</code>{" "}
+          et <code>{"}}"}</code>.
         </p>
-        {requestError && <Alert variant="destructive"><WarningCircleIcon /><AlertDescription>{requestError}</AlertDescription></Alert>}
+        {requestError && (
+          <Alert variant="destructive">
+            <WarningCircleIcon />
+            <AlertDescription>{requestError}</AlertDescription>
+          </Alert>
+        )}
         <Collapsible open={historyOpen} onOpenChange={setHistoryOpen}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-medium">
-              <ClockCounterClockwiseIcon className="size-4" /> Historique des versions
-              <span className="text-xs font-normal text-muted-foreground">({history.length})</span>
+              <ClockCounterClockwiseIcon className="size-4" /> Historique des
+              versions
+              <span className="text-xs font-normal text-muted-foreground">
+                ({history.length})
+              </span>
             </div>
-            <CollapsibleTrigger asChild><Button type="button" variant="outline" size="sm" className={OUTLINE_BUTTON_CLASS}>
-              <CaretDownIcon className="size-4" />{historyOpen ? "Masquer" : "Afficher"}
-            </Button></CollapsibleTrigger>
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={OUTLINE_BUTTON_CLASS}
+              >
+                <CaretDownIcon className="size-4" />
+                {historyOpen ? "Masquer" : "Afficher"}
+              </Button>
+            </CollapsibleTrigger>
           </div>
           <CollapsibleContent className="pt-3">
             <ul className="max-h-[32rem] divide-y overflow-y-auto rounded-lg border">
@@ -790,67 +957,144 @@ function PromptEditor({ entry }: { entry: PromptEntry }) {
                   .filter((candidate) => candidate.version < v.version)
                   .sort((a, b) => b.version - a.version)[0]
                 const showDiff = comparedVersion === v.version
-                return <li key={v.version} className="px-3 py-2 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-medium">{v.version === 0 ? "Défaut" : `v${v.version}`}</span>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {formatDateTime(v.created_at)}{v.created_by ? ` · utilisateur #${v.created_by}` : ""}
-                    </span>
-                    {v.is_active && <Badge>Active</Badge>}
-                    <Button type="button" size="sm" variant={showDiff ? "secondary" : "outline"}
-                      className={showDiff ? undefined : OUTLINE_BUTTON_CLASS}
-                      aria-expanded={showDiff}
-                      onClick={() => setComparedVersion(showDiff ? null : v.version)}>
-                      {showDiff ? "Masquer diff" : "Diff"}
-                    </Button>
-                    {!v.is_active && <>
-                      <Button type="button" size="sm" variant="outline" className={OUTLINE_BUTTON_CLASS}
-                        onClick={() => { setDraft(v.content); setSavedVersion(null) }}>Voir</Button>
-                      <Button type="button" size="sm" variant="outline" className={OUTLINE_BUTTON_CLASS}
-                        onClick={() => setVersionARestaurer(v)}>Restaurer</Button>
-                    </>}
-                  </div>
-                  {showDiff && <PromptVersionDiff
-                    before={previous?.content ?? ""}
-                    after={v.content}
-                    fromVersion={previous?.version ?? null}
-                    toVersion={v.version}
-                  />}
-                </li>
+                return (
+                  <li key={v.version} className="px-3 py-2 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-medium">
+                        {v.version === 0 ? "Défaut" : `v${v.version}`}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                        {formatDateTime(v.created_at)}
+                        {v.created_by ? ` · utilisateur #${v.created_by}` : ""}
+                      </span>
+                      {v.is_active && <Badge>Active</Badge>}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={showDiff ? "secondary" : "outline"}
+                        className={showDiff ? undefined : OUTLINE_BUTTON_CLASS}
+                        aria-expanded={showDiff}
+                        onClick={() =>
+                          setComparedVersion(showDiff ? null : v.version)
+                        }
+                      >
+                        {showDiff ? "Masquer diff" : "Diff"}
+                      </Button>
+                      {!v.is_active && (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className={OUTLINE_BUTTON_CLASS}
+                            onClick={() => {
+                              setDraft(v.content)
+                              setSavedVersion(null)
+                            }}
+                          >
+                            Voir
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className={OUTLINE_BUTTON_CLASS}
+                            onClick={() => setVersionARestaurer(v)}
+                          >
+                            Restaurer
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                    {showDiff && (
+                      <PromptVersionDiff
+                        before={previous?.content ?? ""}
+                        after={v.content}
+                        fromVersion={previous?.version ?? null}
+                        toVersion={v.version}
+                      />
+                    )}
+                  </li>
+                )
               })}
             </ul>
           </CollapsibleContent>
         </Collapsible>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">
-            {savedVersion !== null ? `Version v${savedVersion} enregistrée · ` : ""}
-            {activeVersion !== undefined ? activeVersion === 0 ? "Défaut installé" : `Version active : v${activeVersion}` : ""} · {value.length} caractères
+            {savedVersion !== null
+              ? `Version v${savedVersion} enregistrée · `
+              : ""}
+            {activeVersion !== undefined
+              ? activeVersion === 0
+                ? "Défaut installé"
+                : `Version active : v${activeVersion}`
+              : ""}{" "}
+            · {value.length} caractères
           </span>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {isDirty && <Button type="button" variant="outline" size="sm" className={OUTLINE_BUTTON_CLASS}
-              onClick={() => { setDraft(undefined); setSavedVersion(null) }}>
-              <ArrowCounterClockwiseIcon className="size-4" />Annuler les modifications
-            </Button>}
-            <Button type="button" size="sm" variant="default" className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={handleSave} disabled={!canSave || saveMutation.isPending || restoreMutation.isPending}>
-              <FloppyDiskIcon className="size-4" />{saveMutation.isPending ? "Enregistrement…" : "Enregistrer"}
+            {isDirty && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={OUTLINE_BUTTON_CLASS}
+                onClick={() => {
+                  setDraft(undefined)
+                  setSavedVersion(null)
+                }}
+              >
+                <ArrowCounterClockwiseIcon className="size-4" />
+                Annuler les modifications
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="default"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              onClick={handleSave}
+              disabled={
+                !canSave || saveMutation.isPending || restoreMutation.isPending
+              }
+            >
+              <FloppyDiskIcon className="size-4" />
+              {saveMutation.isPending ? "Enregistrement…" : "Enregistrer"}
             </Button>
           </div>
         </div>
-
       </CardContent>
-      <AlertDialog open={versionARestaurer !== null} onOpenChange={(open) => { if (!open) setVersionARestaurer(null) }}>
+      <AlertDialog
+        open={versionARestaurer !== null}
+        onOpenChange={(open) => {
+          if (!open) setVersionARestaurer(null)
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Restaurer cette version ?</AlertDialogTitle>
             <AlertDialogDescription>
-              Une nouvelle version sera créée pour « {entry.label} » avec le contenu de {versionARestaurer?.version === 0 ? "la configuration par défaut" : `v${versionARestaurer?.version}`}.
-              {isDirty ? " Le brouillon sera abandonné." : ""}
+              Une nouvelle version sera créée pour « {entry.label} » avec le
+              contenu de{" "}
+              {versionARestaurer?.version === 0
+                ? "la configuration par défaut"
+                : `v${versionARestaurer?.version}`}
+              .{isDirty ? " Le brouillon sera abandonné." : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className={ALERT_FOOTER_CLASS}>
-            <AlertDialogCancel className={ALERT_CANCEL_CLASS}>Annuler</AlertDialogCancel>
-            <AlertDialogAction className={ALERT_ACTION_CLASS} disabled={restoreMutation.isPending}
-              onClick={(e) => { e.preventDefault(); if (versionARestaurer) restoreMutation.mutate(versionARestaurer.version) }}>
+            <AlertDialogCancel className={ALERT_CANCEL_CLASS}>
+              Annuler
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className={ALERT_ACTION_CLASS}
+              disabled={restoreMutation.isPending}
+              onClick={(e) => {
+                e.preventDefault()
+                if (versionARestaurer)
+                  restoreMutation.mutate(versionARestaurer.version)
+              }}
+            >
               {restoreMutation.isPending ? "Restauration…" : "Restaurer"}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -862,7 +1106,10 @@ function PromptEditor({ entry }: { entry: PromptEntry }) {
 
 function explainPromptError(error: unknown): string {
   const response = error as { response?: { data?: { detail?: string } } }
-  return response?.response?.data?.detail ?? "Impossible de sauvegarder le prompt. Vérifiez la connexion et vos permissions."
+  return (
+    response?.response?.data?.detail ??
+    "Impossible de sauvegarder le prompt. Vérifiez la connexion et vos permissions."
+  )
 }
 
 // ─── Modèles réellement persistés dans PostgreSQL ──────────────────────────
@@ -870,17 +1117,27 @@ function explainPromptError(error: unknown): string {
 function LlmProviderCard() {
   const { canAccess } = useAccess()
   const client = useQueryClient()
-  const { data: stored, isLoading, isError } = useQuery({
-    queryKey: ["modeles"], queryFn: modelesApi.list,
+  const {
+    data: stored,
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ["modeles"],
+    queryFn: modelesApi.list,
     enabled: canAccess("modeles:read", ["expert"]),
   })
-  const [drafts, setDrafts] = React.useState<Partial<Record<ModelUsage, Partial<ModeleChange>>>>({})
+  const [drafts, setDrafts] = React.useState<
+    Partial<Record<ModelUsage, Partial<ModeleChange>>>
+  >({})
   const [confirmEmbedding, setConfirmEmbedding] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [success, setSuccess] = React.useState<string | null>(null)
   const labels: Record<ModelUsage, string> = {
-    chat: "LLM — chatbot", regression: "LLM — régression (quota dépassé)", embedding: "Embeddings — indexation / recherche",
-    chunking: "LLM — chunking", vision: "VLM — extraction",
+    chat: "LLM — chatbot",
+    regression: "LLM — régression (quota dépassé)",
+    embedding: "Embeddings — indexation / recherche",
+    chunking: "LLM — chunking",
+    vision: "VLM — extraction",
   }
   const changes = React.useMemo(() => {
     const result: Partial<Record<ModelUsage, ModeleChange>> = {}
@@ -889,20 +1146,69 @@ function LlmProviderCard() {
       const provider = values?.provider ?? row.provider
       const model_id = (values?.model_id ?? row.model_id).trim()
       const api_url = (values?.api_url ?? row.api_url).trim()
-      if (model_id !== row.model_id || api_url !== row.api_url || provider !== row.provider) {
+      if (
+        model_id !== row.model_id ||
+        api_url !== row.api_url ||
+        provider !== row.provider
+      ) {
         result[row.usage] = { provider, model_id, api_url }
       }
     }
     return result
   }, [stored, drafts])
+  const [testResult, setTestResult] = React.useState<{
+    usage: ModelUsage
+    key: string
+    message: string
+    ok: boolean
+  } | null>(null)
+  const test = useMutation({
+    mutationFn: ({
+      usage,
+      config,
+    }: {
+      usage: ModelUsage
+      config: ModeleChange
+    }) => modelesApi.test(usage, config),
+    onSuccess: (data, args) =>
+      setTestResult({
+        usage: args.usage,
+        key: JSON.stringify(args.config),
+        ok: true,
+        message: `Test réussi · ${data.elapsed_ms} ms${data.dimensions ? ` · ${data.dimensions} dimensions` : ""}`,
+      }),
+    onError: (e: unknown, args) => {
+      const detail = (e as { response?: { data?: { detail?: unknown } } })
+        ?.response?.data?.detail
+      setTestResult({
+        usage: args.usage,
+        key: JSON.stringify(args.config),
+        ok: false,
+        message:
+          typeof detail === "string"
+            ? detail
+            : "Échec du test : vérifiez le modèle et son URL.",
+      })
+    },
+  })
   const changedEmbedding = Boolean(changes.embedding)
   const dirty = Object.keys(changes).length > 0
   const valid = Object.values(changes).every((item) => {
     if (!item || !/^[A-Za-z0-9._:/+-]{3,255}$/.test(item.model_id)) return false
     try {
       const url = new URL(item.api_url)
-      return Boolean(url.hostname) && !url.username && !url.password && !url.hash && (item.provider === "ollama" ? (url.protocol === "http:" || url.protocol === "https:") : (url.protocol === "https:" && url.hostname === "openrouter.ai"))
-    } catch { return false }
+      return (
+        Boolean(url.hostname) &&
+        !url.username &&
+        !url.password &&
+        !url.hash &&
+        (item.provider === "ollama"
+          ? url.protocol === "http:" || url.protocol === "https:"
+          : url.protocol === "https:" && url.hostname === "openrouter.ai")
+      )
+    } catch {
+      return false
+    }
   })
   const save = useMutation({
     mutationFn: (confirmed: boolean) => modelesApi.saveAll(changes, confirmed),
@@ -913,10 +1219,18 @@ function LlmProviderCard() {
       await client.invalidateQueries({ queryKey: ["modeles"] })
       await client.invalidateQueries({ queryKey: ["rag-reindex-status"] })
     },
-    onError: (e: unknown) => setError(e instanceof Error ? e.message : "Échec de sauvegarde"),
+    onError: (e: unknown) =>
+      setError(e instanceof Error ? e.message : "Échec de sauvegarde"),
   })
-  const setField = (usage: ModelUsage, field: "model_id" | "api_url" | "provider", value: string) => {
-    setDrafts((prev) => ({...prev, [usage]: {...prev[usage], [field]: value}}))
+  const setField = (
+    usage: ModelUsage,
+    field: "model_id" | "api_url" | "provider",
+    value: string
+  ) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [usage]: { ...prev[usage], [field]: value },
+    }))
     setSuccess(null)
     setError(null)
   }
@@ -925,36 +1239,92 @@ function LlmProviderCard() {
     <Card>
       <CardHeader>
         <CardTitle>Modèles</CardTitle>
-        <CardDescription>Modèles et URL d'API enregistrés dans PostgreSQL. Les clés API restent sur le serveur.</CardDescription>
+        <CardDescription>
+          Modèles et URL d'API enregistrés dans PostgreSQL. Les clés API restent
+          sur le serveur.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        {isLoading && <p className="text-sm text-muted-foreground">Chargement des modèles…</p>}
-        {isError && <p role="alert" className="text-sm text-destructive">Impossible de charger les modèles.</p>}
+        {isLoading && (
+          <p className="text-sm text-muted-foreground">
+            Chargement des modèles…
+          </p>
+        )}
+        {isError && (
+          <p role="alert" className="text-sm text-destructive">
+            Impossible de charger les modèles.
+          </p>
+        )}
         {stored?.map((row) => {
           const providerValue = drafts[row.usage]?.provider ?? row.provider
           const modelValue = drafts[row.usage]?.model_id ?? row.model_id
           const urlValue = drafts[row.usage]?.api_url ?? row.api_url
+          const testConfig: ModeleChange = {
+            provider: providerValue,
+            model_id: modelValue.trim(),
+            api_url: urlValue.trim(),
+          }
+          const currentTest =
+            testResult?.usage === row.usage &&
+            testResult.key === JSON.stringify(testConfig)
+              ? testResult
+              : null
           const fields = [
-            { key: "model_id" as const, label: "Identifiant du modèle", value: modelValue, saved: row.model_id, placeholder: "provider/model-id" },
-            { key: "api_url" as const, label: "URL de l'API", value: urlValue, saved: row.api_url, placeholder: "https://openrouter.ai/api/v1/..." },
+            {
+              key: "model_id" as const,
+              label: "Identifiant du modèle",
+              value: modelValue,
+              saved: row.model_id,
+              placeholder: "provider/model-id",
+            },
+            {
+              key: "api_url" as const,
+              label: "URL de l'API",
+              value: urlValue,
+              saved: row.api_url,
+              placeholder: "https://openrouter.ai/api/v1/...",
+            },
           ]
           return (
             <div key={row.usage} className="border-t first:border-t-0">
-              <div className="pt-4 pb-1 text-sm font-semibold">{labels[row.usage]}</div>
+              <div className="pt-4 pb-1 text-sm font-semibold">
+                {labels[row.usage]}
+              </div>
               <div className="grid gap-2 py-4 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-6">
                 <Label>Fournisseur</Label>
-                <Select value={providerValue} onValueChange={(value) => {
-                  const provider = value as "openrouter" | "ollama"
-                  setDrafts((prev) => ({...prev, [row.usage]: {
-                    ...prev[row.usage], provider,
-                    api_url: provider === "ollama"
-                      ? (row.usage === "embedding" ? "http://localhost:11434/v1/embeddings" : "http://localhost:11434/v1/chat/completions")
-                      : (row.usage === "embedding" ? "https://openrouter.ai/api/v1/embeddings" : "https://openrouter.ai/api/v1/chat/completions")
-                  }}))
-                  setSuccess(null); setError(null)
-                }} disabled={!canAccess("modeles:update", ["expert"]) || save.isPending}>
-                  <SelectTrigger className={FIELD_CLASS}><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="openrouter">OpenRouter</SelectItem><SelectItem value="ollama">Ollama</SelectItem></SelectContent>
+                <Select
+                  value={providerValue}
+                  onValueChange={(value) => {
+                    const provider = value as "openrouter" | "ollama"
+                    setDrafts((prev) => ({
+                      ...prev,
+                      [row.usage]: {
+                        ...prev[row.usage],
+                        provider,
+                        api_url:
+                          provider === "ollama"
+                            ? row.usage === "embedding"
+                              ? "http://localhost:11434/api/embed"
+                              : "http://localhost:11434/api/chat"
+                            : row.usage === "embedding"
+                              ? "https://openrouter.ai/api/v1/embeddings"
+                              : "https://openrouter.ai/api/v1/chat/completions",
+                      },
+                    }))
+                    setSuccess(null)
+                    setError(null)
+                  }}
+                  disabled={
+                    !canAccess("modeles:update", ["expert"]) || save.isPending
+                  }
+                >
+                  <SelectTrigger className={FIELD_CLASS}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="openrouter">OpenRouter</SelectItem>
+                    <SelectItem value="ollama">Ollama</SelectItem>
+                  </SelectContent>
                 </Select>
               </div>
               <div>
@@ -962,14 +1332,29 @@ function LlmProviderCard() {
                   const modified = field.value !== field.saved
                   const inputId = `stored-${field.key}-${row.usage}`
                   return (
-                    <div key={field.key} className="grid gap-2 py-4 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-6">
+                    <div
+                      key={field.key}
+                      className="grid gap-2 py-4 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-6"
+                    >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Label htmlFor={inputId} className="break-all font-mono text-xs">{field.label}</Label>
-                          {modified && <span className="size-1.5 shrink-0 rounded-full bg-primary" title="Modifié" />}
+                          <Label
+                            htmlFor={inputId}
+                            className="font-mono text-xs break-all"
+                          >
+                            {field.label}
+                          </Label>
+                          {modified && (
+                            <span
+                              className="size-1.5 shrink-0 rounded-full bg-primary"
+                              title="Modifié"
+                            />
+                          )}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          {field.key === "model_id" ? "Identifiant du modèle utilisé par ce service." : "Point de terminaison appelé par le backend."}
+                          {field.key === "model_id"
+                            ? "Identifiant du modèle utilisé par ce service."
+                            : "Point de terminaison appelé par le backend."}
                         </p>
                       </div>
                       <div className="min-w-0 space-y-2">
@@ -978,55 +1363,134 @@ function LlmProviderCard() {
                             id={inputId}
                             type="text"
                             value={field.value}
-                            onChange={(e) => setField(row.usage, field.key, e.target.value)}
+                            onChange={(e) =>
+                              setField(row.usage, field.key, e.target.value)
+                            }
                             placeholder={field.placeholder}
                             autoComplete="off"
                             spellCheck={false}
-                            disabled={!canAccess("modeles:update", ["expert"]) || save.isPending}
-                            className={cn(FIELD_CLASS, "min-w-0 flex-1 font-mono")}
+                            disabled={
+                              !canAccess("modeles:update", ["expert"]) ||
+                              save.isPending
+                            }
+                            className={cn(
+                              FIELD_CLASS,
+                              "min-w-0 flex-1 font-mono"
+                            )}
                           />
                           <Button
                             type="button"
                             variant="outline"
                             size="icon"
-                            onClick={() => setField(row.usage, field.key, field.saved)}
+                            onClick={() =>
+                              setField(row.usage, field.key, field.saved)
+                            }
                             disabled={save.isPending}
                             aria-label={`Rétablir ${field.label} — ${labels[row.usage]}`}
                             title="Rétablir la valeur enregistrée"
-                            className={cn("size-8 shrink-0", OUTLINE_BUTTON_CLASS, !modified && "invisible")}
+                            className={cn(
+                              "size-8 shrink-0",
+                              OUTLINE_BUTTON_CLASS,
+                              !modified && "invisible"
+                            )}
                           >
                             <ArrowCounterClockwiseIcon className="size-4" />
                           </Button>
                         </div>
-                        {row.usage === "embedding" && field.key === "model_id" && changedEmbedding && (
-                          <Alert className="border-amber-500/50">
-                            <WarningCircleIcon />
-                            <AlertTitle>Attention : changement d'embeddings</AlertTitle>
-                            <AlertDescription>
-                              Le fournisseur, le modèle ou son URL a changé. Aucun vecteur ne sera réindexé automatiquement.
-                              La recherche conservera la configuration de la collection active jusqu'à la réindexation manuelle.
-                            </AlertDescription>
-                          </Alert>
-                        )}
+                        {row.usage === "embedding" &&
+                          field.key === "model_id" &&
+                          changedEmbedding && (
+                            <Alert className="border-amber-500/50">
+                              <WarningCircleIcon />
+                              <AlertTitle>
+                                Attention : changement d'embeddings
+                              </AlertTitle>
+                              <AlertDescription>
+                                Le fournisseur, le modèle ou son URL a changé.
+                                Aucun vecteur ne sera réindexé automatiquement.
+                                La nouvelle configuration sera utilisée
+                                immédiatement pour la recherche et l’indexation.
+                                Les anciens vecteurs peuvent être incompatibles.
+                              </AlertDescription>
+                            </Alert>
+                          )}
                       </div>
                     </div>
                   )
                 })}
+                <div className="flex flex-wrap items-center justify-end gap-2 pb-4">
+                  {currentTest && (
+                    <p
+                      role="status"
+                      className={cn(
+                        "text-xs",
+                        currentTest.ok ? "text-primary" : "text-destructive"
+                      )}
+                    >
+                      {currentTest.message}
+                    </p>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      !canAccess("modeles:update", ["expert"]) ||
+                      test.isPending ||
+                      save.isPending ||
+                      !testConfig.model_id ||
+                      !testConfig.api_url
+                    }
+                    onClick={() => {
+                      setTestResult(null)
+                      test.mutate({ usage: row.usage, config: testConfig })
+                    }}
+                  >
+                    {test.isPending && test.variables?.usage === row.usage
+                      ? "Test en cours…"
+                      : "Tester la connexion"}
+                  </Button>
+                </div>
               </div>
             </div>
           )
         })}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {success && <p role="status" className="text-sm text-primary">{success}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        {success && (
+          <p role="status" className="text-sm text-primary">
+            {success}
+          </p>
+        )}
         <div className="flex justify-end gap-2 border-t pt-4">
-          <Button variant="outline" disabled={!dirty || save.isPending} onClick={() => { setDrafts({}); setError(null); setSuccess(null) }}>Annuler les modifications</Button>
+          <Button
+            variant="outline"
+            disabled={!dirty || save.isPending}
+            onClick={() => {
+              setDrafts({})
+              setError(null)
+              setSuccess(null)
+            }}
+          >
+            Annuler les modifications
+          </Button>
           <Button
             type="button"
             variant="default"
             size="sm"
             className="cursor-pointer border border-solid border-primary bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 disabled:opacity-60"
-            disabled={!canAccess("modeles:update", ["expert"]) || !dirty || !valid || save.isPending}
-            onClick={() => changedEmbedding ? setConfirmEmbedding(true) : save.mutate(false)}
+            disabled={
+              !canAccess("modeles:update", ["expert"]) ||
+              !dirty ||
+              !valid ||
+              save.isPending
+            }
+            onClick={() =>
+              changedEmbedding ? setConfirmEmbedding(true) : save.mutate(false)
+            }
           >
             <FloppyDiskIcon className="size-4" />
             {save.isPending ? "Enregistrement…" : "Enregistrer"}
@@ -1035,12 +1499,21 @@ function LlmProviderCard() {
         <AlertDialog open={confirmEmbedding} onOpenChange={setConfirmEmbedding}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Confirmer le changement d'embeddings ?</AlertDialogTitle>
-              <AlertDialogDescription>Le modèle d'embeddings ou l'URL de son API a changé. Les vecteurs existants restent inchangés. La réindexation sera déclenchée séparément par une personne autorisée.</AlertDialogDescription>
+              <AlertDialogTitle>
+                Confirmer le changement d'embeddings ?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Le nouveau modèle, fournisseur ou URL sera utilisé
+                immédiatement. Les vecteurs existants restent inchangés : la
+                recherche et l’indexation peuvent échouer ou produire des
+                résultats incorrects. Une réindexation manuelle est recommandée.
+              </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Annuler</AlertDialogCancel>
-              <AlertDialogAction onClick={() => save.mutate(true)}>Confirmer et enregistrer tous les changements</AlertDialogAction>
+              <AlertDialogAction onClick={() => save.mutate(true)}>
+                Confirmer et enregistrer tous les changements
+              </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -1055,13 +1528,21 @@ function QuotaSettingsCard() {
   const allowedRead = canAccess("settings:env", ["expert"])
   const allowedWrite = canAccess("settings:env", ["expert"])
   const { data: settings, isError: settingsError } = useQuery({
-    queryKey: ["llm-quota-settings"], queryFn: llmQuotaApi.settings, enabled: allowedRead,
+    queryKey: ["llm-quota-settings"],
+    queryFn: llmQuotaApi.settings,
+    enabled: allowedRead,
   })
   const { data: users = [] } = useQuery({
-    queryKey: ["llm-quota-users"], queryFn: llmQuotaApi.users, enabled: allowedRead,
+    queryKey: ["llm-quota-users"],
+    queryFn: llmQuotaApi.users,
+    enabled: allowedRead,
   })
-  const [thresholdDraft, setThresholdDraft] = React.useState<string | null>(null)
-  const [resetTarget, setResetTarget] = React.useState<number | "all" | null>(null)
+  const [thresholdDraft, setThresholdDraft] = React.useState<string | null>(
+    null
+  )
+  const [resetTarget, setResetTarget] = React.useState<number | "all" | null>(
+    null
+  )
   const [message, setMessage] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const value = thresholdDraft ?? String(settings?.threshold_tokens ?? "")
@@ -1076,12 +1557,25 @@ function QuotaSettingsCard() {
   }
   const save = useMutation({
     mutationFn: () => llmQuotaApi.updateThreshold(n),
-    onSuccess: async () => { setThresholdDraft(null); setError(null); setMessage("Seuil enregistré."); await invalidate() },
+    onSuccess: async () => {
+      setThresholdDraft(null)
+      setError(null)
+      setMessage("Seuil enregistré.")
+      await invalidate()
+    },
     onError: () => setError("Impossible d'enregistrer le seuil."),
   })
   const reset = useMutation({
-    mutationFn: (target: number | "all") => llmQuotaApi.reset(target === "all" ? { all_users: true } : { user_id: target }),
-    onSuccess: async () => { setResetTarget(null); setError(null); setMessage("Compteur réinitialisé."); await invalidate() },
+    mutationFn: (target: number | "all") =>
+      llmQuotaApi.reset(
+        target === "all" ? { all_users: true } : { user_id: target }
+      ),
+    onSuccess: async () => {
+      setResetTarget(null)
+      setError(null)
+      setMessage("Compteur réinitialisé.")
+      await invalidate()
+    },
     onError: () => setError("Échec de la réinitialisation."),
   })
   if (!allowedRead) return null
@@ -1089,35 +1583,148 @@ function QuotaSettingsCard() {
     <Card>
       <CardHeader>
         <CardTitle>Seuil de régression LLM</CardTitle>
-        <CardDescription>Quota individuel, sans réinitialisation automatique. Dans le chatbot, le quota comptabilise les tokens de génération des réponses.</CardDescription>
+        <CardDescription>
+          Quota individuel, sans réinitialisation automatique. Dans le chatbot,
+          le quota comptabilise les tokens de génération des réponses.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        {settingsError && <p role="alert" className="text-sm text-destructive">Impossible de charger le seuil.</p>}
+        {settingsError && (
+          <p role="alert" className="text-sm text-destructive">
+            Impossible de charger le seuil.
+          </p>
+        )}
         <div className="grid gap-2 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-6">
-          <div><Label htmlFor="llm-threshold">Seuil N (tokens)</Label><p className="text-xs text-muted-foreground">Tokens d’entrée et de sortie des réponses du chatbot.</p></div>
+          <div>
+            <Label htmlFor="llm-threshold">Seuil N (tokens)</Label>
+            <p className="text-xs text-muted-foreground">
+              Tokens d’entrée et de sortie des réponses du chatbot.
+            </p>
+          </div>
           <div className="flex items-center gap-2">
-            <Input id="llm-threshold" type="number" min={1} max={2000000000} step={1} value={value} onChange={(e) => { setThresholdDraft(e.target.value); setMessage(null) }} disabled={!allowedWrite || save.isPending} className={cn(FIELD_CLASS,"max-w-64")} />
-            <Button type="button" variant="default" className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90" disabled={!allowedWrite || !valid || n === settings?.threshold_tokens || save.isPending} onClick={() => save.mutate()}>Enregistrer</Button>
+            <Input
+              id="llm-threshold"
+              type="number"
+              min={1}
+              max={2000000000}
+              step={1}
+              value={value}
+              onChange={(e) => {
+                setThresholdDraft(e.target.value)
+                setMessage(null)
+              }}
+              disabled={!allowedWrite || save.isPending}
+              className={cn(FIELD_CLASS, "max-w-64")}
+            />
+            <Button
+              type="button"
+              variant="default"
+              className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90"
+              disabled={
+                !allowedWrite ||
+                !valid ||
+                n === settings?.threshold_tokens ||
+                save.isPending
+              }
+              onClick={() => save.mutate()}
+            >
+              Enregistrer
+            </Button>
           </div>
         </div>
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2"><Label>Consommation par utilisateur</Label><Button type="button" variant="outline" size="sm" disabled={!allowedWrite || users.length === 0} onClick={() => setResetTarget("all")}>Tout réinitialiser</Button></div>
-          <div className="max-h-60 overflow-auto rounded-md border divide-y">
-            {users.length === 0 && <p className="p-3 text-xs text-muted-foreground">Aucun utilisateur disponible.</p>}
+          <div className="flex items-center justify-between gap-2">
+            <Label>Consommation par utilisateur</Label>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!allowedWrite || users.length === 0}
+              onClick={() => setResetTarget("all")}
+            >
+              Tout réinitialiser
+            </Button>
+          </div>
+          <div className="max-h-60 divide-y overflow-auto rounded-md border">
+            {users.length === 0 && (
+              <p className="p-3 text-xs text-muted-foreground">
+                Aucun utilisateur disponible.
+              </p>
+            )}
             {users.map((u) => (
-              <div key={u.user_id} className="flex items-center justify-between gap-2 p-3 text-sm">
-                <div className="min-w-0"><p className="truncate font-medium">{u.username || u.numero} <span className="font-normal text-muted-foreground">({u.numero})</span></p><p className="text-xs text-muted-foreground">{u.tokens_used.toLocaleString("fr-FR")} tokens · {settings && u.tokens_used >= settings.threshold_tokens ? "Régression" : "Principal"}</p></div>
-                <Button type="button" size="sm" variant="outline" disabled={!allowedWrite} onClick={() => setResetTarget(u.user_id)}>Réinitialiser</Button>
+              <div
+                key={u.user_id}
+                className="flex items-center justify-between gap-2 p-3 text-sm"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium">
+                    {u.username || u.numero}{" "}
+                    <span className="font-normal text-muted-foreground">
+                      ({u.numero})
+                    </span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {u.tokens_used.toLocaleString("fr-FR")} tokens ·{" "}
+                    {settings && u.tokens_used >= settings.threshold_tokens
+                      ? "Régression"
+                      : "Principal"}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!allowedWrite}
+                  onClick={() => setResetTarget(u.user_id)}
+                >
+                  Réinitialiser
+                </Button>
               </div>
             ))}
           </div>
         </div>
-        {message && <p role="status" className="text-xs text-primary">{message}</p>}
-        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-        <AlertDialog open={resetTarget !== null} onOpenChange={(open) => { if (!open) setResetTarget(null) }}>
+        {message && (
+          <p role="status" className="text-xs text-primary">
+            {message}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
+        <AlertDialog
+          open={resetTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setResetTarget(null)
+          }}
+        >
           <AlertDialogContent>
-            <AlertDialogHeader><AlertDialogTitle>Réinitialiser la consommation ?</AlertDialogTitle><AlertDialogDescription>Le compteur sera remis à zéro {resetTarget === "all" ? "pour tous les utilisateurs" : "pour cet utilisateur"}. L'historique de consommation restera conservé.</AlertDialogDescription></AlertDialogHeader>
-            <AlertDialogFooter><AlertDialogCancel>Annuler</AlertDialogCancel><AlertDialogAction className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90" disabled={reset.isPending} onClick={(e) => { e.preventDefault(); if (resetTarget !== null) reset.mutate(resetTarget) }}>Confirmer</AlertDialogAction></AlertDialogFooter>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Réinitialiser la consommation ?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Le compteur sera remis à zéro{" "}
+                {resetTarget === "all"
+                  ? "pour tous les utilisateurs"
+                  : "pour cet utilisateur"}
+                . L'historique de consommation restera conservé.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Annuler</AlertDialogCancel>
+              <AlertDialogAction
+                className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90"
+                disabled={reset.isPending}
+                onClick={(e) => {
+                  e.preventDefault()
+                  if (resetTarget !== null) reset.mutate(resetTarget)
+                }}
+              >
+                Confirmer
+              </AlertDialogAction>
+            </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
       </CardContent>
@@ -1126,7 +1733,12 @@ function QuotaSettingsCard() {
 }
 
 function EnvSection() {
-  return <div className="space-y-4"><LlmProviderCard /><QuotaSettingsCard /></div>
+  return (
+    <div className="space-y-4">
+      <LlmProviderCard />
+      <QuotaSettingsCard />
+    </div>
+  )
 }
 
 // ─── Accès ───────────────────────────────────────────────────────────────────
@@ -1174,18 +1786,54 @@ const ACCESS_GROUPS: AccessGroup[] = [
     title: "Pages du backoffice",
     description: "Liens de la barre latérale et pages associées.",
     items: [
-      { id: "page:apercu", label: "Aperçu", roles: ["normal", "admin", "expert"] },
-      { id: "page:chatbot", label: "Chatbot", roles: ["normal", "admin", "expert"] },
-      { id: "page:textes", label: "Tous les textes", roles: ["normal", "admin", "expert"] },
-      { id: "page:add-texte", label: "Ajouter un texte", roles: ["admin", "expert"] },
-      { id: "page:categories", label: "Catégories de texte", roles: ["admin", "expert"] },
-      { id: "page:statuts", label: "Statuts de texte", roles: ["admin", "expert"] },
-      { id: "page:themes", label: "Thèmes de texte", roles: ["admin", "expert"] },
+      {
+        id: "page:apercu",
+        label: "Aperçu",
+        roles: ["normal", "admin", "expert"],
+      },
+      {
+        id: "page:chatbot",
+        label: "Chatbot",
+        roles: ["normal", "admin", "expert"],
+      },
+      {
+        id: "page:textes",
+        label: "Tous les textes",
+        roles: ["normal", "admin", "expert"],
+      },
+      {
+        id: "page:add-texte",
+        label: "Ajouter un texte",
+        roles: ["admin", "expert"],
+      },
+      {
+        id: "page:categories",
+        label: "Catégories de texte",
+        roles: ["admin", "expert"],
+      },
+      {
+        id: "page:statuts",
+        label: "Statuts de texte",
+        roles: ["admin", "expert"],
+      },
+      {
+        id: "page:themes",
+        label: "Thèmes de texte",
+        roles: ["admin", "expert"],
+      },
       { id: "page:users", label: "Utilisateurs", roles: ["admin", "expert"] },
       { id: "page:code-douanes", label: "Code des douanes", roles: ["expert"] },
-      { id: "page:historiques", label: "Historiques", roles: ["admin", "expert"] },
+      {
+        id: "page:historiques",
+        label: "Historiques",
+        roles: ["admin", "expert"],
+      },
       { id: "page:consommations", label: "Consommations", roles: ["expert"] },
-      { id: "page:bdd-vectorielle", label: "BDD vectorielle", roles: ["expert"] },
+      {
+        id: "page:bdd-vectorielle",
+        label: "BDD vectorielle",
+        roles: ["expert"],
+      },
     ],
   },
   {
@@ -1237,7 +1885,7 @@ function AccessSwitch({
       onClick={onChange}
       className={cn(
         "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-solid transition-colors",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
         "disabled:cursor-not-allowed disabled:opacity-50",
         checked ? "border-primary bg-primary" : "border-foreground/30 bg-muted"
       )}
@@ -1414,7 +2062,10 @@ function AccesSection() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">{item.label}</span>
                           {dirtyIds.has(item.id) && (
-                            <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+                            <Badge
+                              variant="outline"
+                              className="h-5 px-1.5 text-[10px]"
+                            >
                               Modifié
                             </Badge>
                           )}
@@ -1439,7 +2090,8 @@ function AccesSection() {
                             <div className="flex justify-center">
                               <AccessSwitch
                                 checked={
-                                  isExpert || !!matrix[item.id]?.includes(role.id)
+                                  isExpert ||
+                                  !!matrix[item.id]?.includes(role.id)
                                 }
                                 disabled={locked}
                                 label={`${role.label} : accès à ${item.label}`}
@@ -1577,7 +2229,9 @@ function DocumentsSection() {
   const ragIncludedIds = React.useMemo(
     () =>
       new Set(
-        ragStatus.filter((entry) => entry.inclus).map((entry) => entry.document_id)
+        ragStatus
+          .filter((entry) => entry.inclus)
+          .map((entry) => entry.document_id)
       ),
     [ragStatus]
   )
@@ -1642,7 +2296,7 @@ function DocumentsSection() {
       {/* ── Barre de recherche + filtres ── */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <MagnifyingGlassIcon className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -1656,7 +2310,10 @@ function DocumentsSection() {
           value={sortBy}
           onValueChange={(v) => setSortBy(v as DocumentSortOption)}
         >
-          <SelectTrigger className={cn(FIELD_CLASS, "w-full cursor-pointer sm:w-44")} aria-label="Trier les documents">
+          <SelectTrigger
+            className={cn(FIELD_CLASS, "w-full cursor-pointer sm:w-44")}
+            aria-label="Trier les documents"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -1671,7 +2328,10 @@ function DocumentsSection() {
           value={statusFilter}
           onValueChange={(v) => setStatusFilter(v as DocumentStatusFilter)}
         >
-          <SelectTrigger className={cn(FIELD_CLASS, "w-full cursor-pointer sm:w-44")} aria-label="Filtrer par statut">
+          <SelectTrigger
+            className={cn(FIELD_CLASS, "w-full cursor-pointer sm:w-44")}
+            aria-label="Filtrer par statut"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -1735,7 +2395,9 @@ function DocumentsSection() {
                 return (
                   <TableRow key={doc.id}>
                     <TableCell className="max-w-40 sm:max-w-64">
-                      <div className="truncate font-medium">{doc.nom ?? "—"}</div>
+                      <div className="truncate font-medium">
+                        {doc.nom ?? "—"}
+                      </div>
                       <div className="truncate text-xs text-muted-foreground sm:hidden">
                         {formatTaille(doc.taille_octets)} ·{" "}
                         {formatDate(doc.date_upload)}

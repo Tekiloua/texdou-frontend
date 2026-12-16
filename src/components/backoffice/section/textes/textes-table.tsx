@@ -104,7 +104,7 @@ export const TextesTable = React.memo(function TextesTable({
                 <TableHead className="min-w-48 font-semibold text-foreground">Thèmes</TableHead>
                 <TableHead className="min-w-32 whitespace-nowrap font-semibold text-foreground">Mise en vigueur</TableHead>
                 {canManage && <TableHead className="w-20 text-center font-semibold text-foreground">Public</TableHead>}
-                {canManage && <TableHead className="w-20 text-center font-semibold text-foreground">RAG</TableHead>}
+                {canManage && <TableHead className="w-20 text-center font-semibold text-foreground">Indexation</TableHead>}
                 {canManage && <TableHead className="w-28 text-right font-semibold text-foreground">Action</TableHead>}
               </TableRow>
             </TableHeader>
@@ -178,14 +178,7 @@ export const TextesTable = React.memo(function TextesTable({
                           )}
                           {canManage && (
                             <TableCell className="text-center align-middle">
-                              {t.hasDocuments ? (
-                                <Checkbox
-                                  className="mx-auto border-foreground/40"
-                                  checked={t.rag === 1}
-                                  onCheckedChange={() => onAskToggleRag(t.id, t.titre, t.rag)}
-                                  aria-label={`Inclure ${title} dans le RAG`}
-                                />
-                              ) : <span className="text-xs text-muted-foreground italic">Non dispo.</span>}
+                              <Button variant="outline" size="sm" onClick={() => onAskToggleRag(t.id, t.titre, t.rag)}>Indexer</Button>
                             </TableCell>
                           )}
                           {canManage && (

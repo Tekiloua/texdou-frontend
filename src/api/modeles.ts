@@ -14,6 +14,7 @@ export type ReindexStatus = {
   needs_reindex: boolean; total_chunks: number; latest_job: ReindexJob | null
 }
 export const modelesApi = {
+  test: async (usage: ModelUsage, config: ModeleChange) => (await api.post<{ ok: boolean; dimensions: number | null; elapsed_ms: number }>("/modeles/test", { usage, ...config }, { timeout: 120000 })).data,
   list: async () => (await api.get<Modele[]>("/modeles")).data,
   saveAll: async (changes: Partial<Record<ModelUsage, ModeleChange>>, confirm_embedding = false) =>
     (await api.put<Modele[]>("/modeles", { changes, confirm_embedding })).data,

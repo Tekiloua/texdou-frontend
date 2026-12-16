@@ -226,15 +226,19 @@ export const updateTexte = (
     formData.append("files_provided", "true")
     // IDs SQL exacts : évite de confondre deux documents de même nom/taille.
     // null signale un nouveau fichier ajouté depuis la zone d'upload.
-    formData.append("existing_document_ids", JSON.stringify(
-      options.files.map((file) => getLinkedDocumentId(file) ?? null)
-    ))
+    formData.append(
+      "existing_document_ids",
+      JSON.stringify(
+        options.files.map((file) => getLinkedDocumentId(file) ?? null)
+      )
+    )
     options.files.forEach((file) => formData.append("files", file))
   }
   // Par défaut, rag/publish sont IGNORÉS par le backend même s'ils sont
   // présents dans `payload` (voir texte_route.py) : seuls les toggles
   // dédiés ci-dessous doivent passer `statusFieldsProvided: true`.
-  if (options?.qualites !== undefined) formData.append("qualites", JSON.stringify(options.qualites))
+  if (options?.qualites !== undefined)
+    formData.append("qualites", JSON.stringify(options.qualites))
   if (options?.statusFieldsProvided) {
     formData.append("status_fields_provided", "true")
   }
@@ -248,5 +252,12 @@ export const updateTextePublish = (id: string | number, publish: 0 | 1) =>
 export const updateTexteRag = (id: string | number, rag: 0 | 1) =>
   updateTexte(id, { rag }, { statusFieldsProvided: true })
 
-export const deleteTextes = (ids: (string | number)[]) =>
-  api.delete("/textes", { data: { ids: ids.map(Number) } }).then((r) => r.data)
+export const deleteTextes = (
+  ids: (string | number)[],
+  deleteVectorCopy = false
+) =>
+  api
+    .delete("/textes", {
+      data: { ids: ids.map(Number), delete_vector_copy: deleteVectorCopy },
+    })
+    .then((r) => r.data)
