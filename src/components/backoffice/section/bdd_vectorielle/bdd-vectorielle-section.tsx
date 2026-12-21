@@ -143,7 +143,8 @@ type Doc = {
 type SqlDoc = { id: string; titre: string }
 type Row = { key: string; titre: string; sqlId?: string; doc?: Doc }
 export const BDDVectorielle = () => {
-  const [search, setSearch] = useState("")
+  const [searchInput, setSearchInput] = useState("")
+  const [appliedSearch, setAppliedSearch] = useState("")
   const [filter, setFilter] = useState<"all" | "indexed" | "not">("all")
   const [indexing, setIndexing] = useState<string | null>(null)
   const [actionError, setActionError] = useState("")
@@ -186,7 +187,7 @@ export const BDDVectorielle = () => {
     .map((d) => ({ key: `vector:${d.document_id}`, titre: d.titre, doc: d }))
   const ready = catalogue.isSuccess && query.isSuccess
   const matchesSearch = (r: Row) =>
-    r.titre.toLowerCase().includes(search.trim().toLowerCase())
+    r.titre.toLowerCase().includes(appliedSearch.trim().toLowerCase())
   const visible = rows.filter(
     (r) =>
       matchesSearch(r) &&
@@ -337,16 +338,36 @@ export const BDDVectorielle = () => {
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
-          <div className="relative w-full max-w-lg min-w-0 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="h-9 pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Rechercher par titre…"
-            />
-          </div>
+          <form
+            id="bdd-vectorielle-search-form"
+            role="search"
+            className="flex w-full min-w-0 max-w-xl flex-1 items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              setAppliedSearch(searchInput)
+              setExpanded(null)
+            }}
+          >
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                aria-label="Rechercher un texte par titre"
+                className="h-9 pl-9"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Rechercher par titre…"
+              />
+            </div>
+          </form>
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="submit"
+              form="bdd-vectorielle-search-form"
+              variant="outline"
+            >
+              <Search className="size-4" /> Rechercher
+            </Button>
             <Button
               variant="outline"
               onClick={() => {

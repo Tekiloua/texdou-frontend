@@ -500,9 +500,13 @@ class AnalysisStore {
   // l'ensemble. Le nombre de mots-clés demandé est proportionnel à la
   // longueur du contenu (~1 mot-clé pour 20 mots), avec un plancher de 5
   // pour rester utile sur de courts documents.
-  async generateSummaryKeywords() {
+  async generateSummaryKeywords(fallbackText?: string) {
     const generation = this.generation
-    const texts = [...this.extractedTexts]
+    // Priorité au contenu Lexical courant, y compris après modification.
+    // Sinon, réutiliser les textes déjà extraits des fichiers analysés.
+    const texts = fallbackText?.trim()
+      ? [fallbackText.trim()]
+      : [...this.extractedTexts]
     if (texts.length === 0) return
 
     const totalWords = texts
@@ -640,8 +644,8 @@ class AnalysisStore {
   // scheduleAutoMetadataSuggestions ci-dessus). Les inclure encore ici
   // ferait réapparaître ces bannières à chaque clic sur ce bouton, même
   // après que l'utilisateur les ait déjà insérées ou ignorées.
-  async generateAllSuggestions() {
-    await this.generateSummaryKeywords()
+  async generateAllSuggestions(fallbackText?: string) {
+    await this.generateSummaryKeywords(fallbackText)
   }
 
   resolveCombinedSummary() {
@@ -691,7 +695,7 @@ export function useDocumentAnalysis() {
     hasExtractableText: combined.hasExtractableText,
     generateSummaryKeywords: () => analysisStore.generateSummaryKeywords(),
     generateMetadataSuggestions: () => analysisStore.generateMetadataSuggestions(),
-    generateAllSuggestions: () => analysisStore.generateAllSuggestions(),
+    generateAllSuggestions: (fallbackText?: string) => analysisStore.generateAllSuggestions(fallbackText),
     resolveCombinedSummary: () => analysisStore.resolveCombinedSummary(),
     resolveCombinedKeywords: () => analysisStore.resolveCombinedKeywords(),
     resolveCombinedAdminMetadata: () => analysisStore.resolveCombinedAdminMetadata(),

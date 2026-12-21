@@ -45,6 +45,8 @@ function UserFormDialog({
   onSubmit,
   isPending,
   errorMessage,
+  canAssignExpert,
+  protectedAccount,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -53,6 +55,8 @@ function UserFormDialog({
   onSubmit: (values: UserFormValues) => void
   isPending: boolean
   errorMessage: string | null
+  canAssignExpert: boolean
+  protectedAccount: boolean
 }) {
   const {
     register,
@@ -120,7 +124,9 @@ function UserFormDialog({
               aria-invalid={!!errors.username}
             />
             {errors.username && (
-              <p className="text-xs text-destructive">{errors.username.message}</p>
+              <p className="text-xs text-destructive">
+                {errors.username.message}
+              </p>
             )}
           </div>
 
@@ -159,6 +165,7 @@ function UserFormDialog({
             <Label htmlFor="role">Rôle</Label>
             <Select
               value={role}
+              disabled={protectedAccount}
               onValueChange={(value) => setValue("role", value as UserRole)}
             >
               <SelectTrigger id="role" className={`${INPUT} w-full`}>
@@ -166,7 +173,9 @@ function UserFormDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="normal">Normal</SelectItem>
-                <SelectItem value="expert">Expert</SelectItem>
+                {canAssignExpert && (
+                  <SelectItem value="expert">Expert</SelectItem>
+                )}
                 <SelectItem value="admin">Administrateur</SelectItem>
               </SelectContent>
             </Select>
@@ -186,7 +195,8 @@ function UserFormDialog({
                 required: mode === "add" ? "Le mot de passe est requis" : false,
                 minLength: {
                   value: 8,
-                  message: "Le mot de passe doit contenir au moins 8 caractères",
+                  message:
+                    "Le mot de passe doit contenir au moins 8 caractères",
                 },
               })}
               placeholder={
@@ -233,7 +243,7 @@ function UserFormDialog({
             type="submit"
             form="user-form"
             className={BTN_PRIMARY}
-            disabled={isPending}
+            disabled={isPending || protectedAccount}
           >
             {isPending && <Loader2 className="animate-spin" />}
             {mode === "add" ? "Créer" : "Enregistrer"}
@@ -251,11 +261,15 @@ export function UserHeader({
   initialValues,
   onSubmit,
   isPending,
+  canAssignExpert,
+  protectedAccount,
 }: {
   totalCount: number
   initialValues: UserFormValues
   onSubmit: (values: UserFormValues) => void
   isPending: boolean
+  canAssignExpert: boolean
+  protectedAccount: boolean
 }) {
   const formOpen = useUserStore((s) => s.formOpen)
   const setFormOpen = useUserStore((s) => s.setFormOpen)
@@ -280,11 +294,7 @@ export function UserHeader({
             </p>
           </div>
         </div>
-        <Button
-          type="button"
-          className={BTN_PRIMARY}
-          onClick={openAddDialog}
-        >
+        <Button type="button" className={BTN_PRIMARY} onClick={openAddDialog}>
           <UserPlus />
           Ajouter un utilisateur
         </Button>
@@ -298,6 +308,8 @@ export function UserHeader({
         onSubmit={onSubmit}
         isPending={isPending}
         errorMessage={formError}
+        canAssignExpert={canAssignExpert}
+        protectedAccount={protectedAccount}
       />
     </>
   )

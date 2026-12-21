@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import type { FormEvent } from "react"
 import axios from "axios"
 import { useQueryClient } from "@tanstack/react-query"
-import { Pencil, Search, SearchX, Trash2 } from "lucide-react"
+import { Pencil, Search, SearchX, Trash2, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -198,33 +198,77 @@ export function TaxonomyTable({ kind, flatRows }: { kind: Kind; flatRows: Row[] 
       </Card>
 
       <Dialog open={editing !== null} onOpenChange={open => !open && !saving && setEditing(null)}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader><DialogTitle>Modifier {config.singular}</DialogTitle>
-            <DialogDescription>Les textes douaniers associés resteront liés à cet élément.</DialogDescription>
+        <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto bg-card p-0 sm:max-w-[460px]">
+          <DialogHeader className="gap-1.5 border-b px-5 py-4 text-left sm:text-left">
+            <div className="flex items-center gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Pencil className="size-4" aria-hidden="true" />
+              </span>
+              <div className="space-y-0.5">
+                <DialogTitle className="text-base leading-none font-semibold">
+                  Modifier {config.singular}
+                </DialogTitle>
+                <DialogDescription className="text-sm">
+                  Modifiez les informations de cet élément.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
-          <form className="grid gap-4" onSubmit={saveEdit}>
-            <div className="grid gap-1.5"><Label htmlFor="taxonomy-name">Nom</Label>
-              <Input id="taxonomy-name" value={nom} onChange={e => setNom(e.target.value)} required /></div>
-            <div className="grid gap-1.5"><Label htmlFor="taxonomy-slug">Slug</Label>
-              <Input id="taxonomy-slug" value={slug} onChange={e => setSlug(e.target.value)} /></div>
-            <div className="grid gap-1.5"><Label htmlFor="taxonomy-description">Description</Label>
-              <Textarea id="taxonomy-description" value={description} onChange={e => setDescription(e.target.value)} /></div>
-            <div className="grid gap-1.5"><Label htmlFor="taxonomy-parent">Élément parent</Label>
-              <select id="taxonomy-parent" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={parentId} onChange={e => setParentId(e.target.value)}>
-                <option value="none">Aucun</option>
+
+          <form id="taxonomy-edit-form" className="grid gap-4 px-5 py-5" onSubmit={saveEdit}>
+            <div className="grid gap-2">
+              <Label htmlFor="taxonomy-name">Nom <span className="text-destructive">*</span></Label>
+              <Input id="taxonomy-name" value={nom} onChange={e => setNom(e.target.value)} required
+                autoFocus placeholder={`Nom du ${config.singular}`}
+                className="h-10 border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25" />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="taxonomy-slug">Identifiant (slug)</Label>
+              <Input id="taxonomy-slug" value={slug} onChange={e => setSlug(e.target.value)} placeholder="exemple-de-slug"
+                className="h-10 border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25" />
+              <p className="text-xs text-muted-foreground">Généré depuis le nom si ce champ est vide.</p>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="taxonomy-description">Description</Label>
+              <Textarea id="taxonomy-description" value={description} onChange={e => setDescription(e.target.value)}
+                placeholder="Description facultative…" rows={2}
+                className="min-h-16 resize-y border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25" />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="taxonomy-parent">Élément parent</Label>
+              <select id="taxonomy-parent" value={parentId} onChange={e => setParentId(e.target.value)}
+                className="h-10 w-full rounded-md border border-solid border-foreground/30 bg-background px-3 text-sm text-foreground shadow-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary/25">
+                <option value="none">Aucun — niveau principal</option>
                 {flatRows.filter(r => editing && !isDescendant(r.id, editing.id)).map(r =>
                   <option key={r.id} value={String(r.id)}>{"　".repeat(r.depth)}{r.name}</option>)}
-              </select></div>
-            <div className="grid gap-1.5"><Label htmlFor="taxonomy-color">Couleur</Label>
-              <div className="flex items-center gap-2"><input aria-label="Choisir la couleur" type="color" value={couleur}
-                onChange={e => setCouleur(e.target.value)} className="h-9 w-12 cursor-pointer rounded-md border bg-background p-1" />
-                <Input id="taxonomy-color" value={couleur} onChange={e => setCouleur(e.target.value)} /></div></div>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <DialogFooter><Button type="button" variant="outline" onClick={() => setEditing(null)}>Annuler</Button>
-              <Button type="submit" disabled={saving || !nom.trim()}>{saving ? "Enregistrement…" : "Enregistrer"}</Button>
-            </DialogFooter>
+              </select>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="taxonomy-color">Couleur</Label>
+              <div className="flex items-center gap-3">
+                <input aria-label="Choisir la couleur" type="color" value={/^#[0-9a-fA-F]{6}$/.test(couleur) ? couleur : "#0E7490"}
+                  onChange={e => setCouleur(e.target.value)} className="h-10 w-12 shrink-0 cursor-pointer rounded-md border border-foreground/30 bg-background p-1" />
+                <Input id="taxonomy-color" value={couleur} onChange={e => setCouleur(e.target.value)} placeholder="#0E7490"
+                  className="h-10 border border-solid border-foreground/30 bg-background shadow-xs focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25" />
+              </div>
+            </div>
+
+            {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
           </form>
+
+          <DialogFooter className="border-t bg-muted/40 px-5 py-4 sm:justify-end">
+            <Button type="button" variant="outline" disabled={saving} onClick={() => setEditing(null)}
+              className="border border-solid border-foreground/30 bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground">Annuler</Button>
+            <Button type="submit" form="taxonomy-edit-form" disabled={saving || !nom.trim()}
+              className="bg-primary text-primary-foreground shadow-xs hover:bg-primary/90">
+              {saving && <Loader2 className="size-4 animate-spin" />}
+              {saving ? "Enregistrement…" : "Enregistrer"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

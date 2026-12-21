@@ -1,123 +1,114 @@
-import { Shield, ArrowRight, FileText, Scale, Landmark } from "lucide-react"
+import { ArrowRight, FileText, Landmark, Scale } from "lucide-react"
 import { Link } from "react-router"
-
-// ── Palette tokens (ministériel)
-const C = {
-  blue: "#4F7EF7",
-  blueDark: "#3D6EE5",
-  bluePale: "#EBF2FF",
-  blueBg: "#F0F4FF",
-  ink: "#1A1D2E",
-  mid: "#6B7290",
-}
 
 const HIGHLIGHTS = [
   {
     icon: FileText,
     title: "Textes officiels",
-    desc: "Lois, décrets et circulaires classés et à jour.",
+    description: "Consultez les lois, décrets, circulaires et autres textes douaniers.",
   },
   {
     icon: Scale,
-    title: "Cadre juridique",
-    desc: "Tarifs, régimes et procédures douanières clairs.",
+    title: "Cadre réglementaire",
+    description: "Retrouvez les dispositions et procédures qui encadrent la douane.",
   },
   {
     icon: Landmark,
-    title: "Source institutionnelle",
-    desc: "Publié et validé par la Direction Générale des Douanes.",
+    title: "Référence institutionnelle",
+    description: "Un espace dédié aux textes de la Direction Générale des Douanes.",
   },
-]
+] as const
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen w-screen items-center justify-center overflow-x-hidden px-4">
-      <section className="relative mx-auto w-full text-center">
-        {/* Background decoration */}
-        <div className="pointer-events-none absolute inset-x-0 -top-20 h-72 opacity-40" />
-
-        <div className="relative py-4 sm:px-14">
-          {/* Visuel ministériel */}
-          <div className="mx-auto mb-6 flex size-30 items-center justify-center rounded-full">
-            <img src="/logo-dgd.png" />
+    <main className="flex h-screen h-dvh max-h-screen max-h-dvh w-full flex-col overflow-x-hidden overflow-y-hidden bg-background text-foreground">
+      {/* En-tête institutionnel */}
+      <header className="shrink-0 border-b border-border/70 bg-background/95">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 sm:px-8 sm:py-3">
+          <img
+            src="/logo-dgd.png"
+            alt="Logo de la Direction Générale des Douanes"
+            className="size-10 shrink-0 object-contain sm:size-12"
+          />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold tracking-tight sm:text-base">
+              Direction Générale des Douanes
+            </p>
+            <p className="text-xs text-muted-foreground">
+              République de Madagascar
+            </p>
           </div>
+        </div>
+      </header>
 
-          {/* Badge */}
-          <div
-            className="mb-5 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold tracking-[0.18em] uppercase"
-            style={{
-              borderColor: "#C8D8FF",
-              background: C.bluePale,
-              color: C.blue,
-            }}
+      {/* Le contenu s'adapte à la hauteur disponible, sans provoquer de défilement Y. */}
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col justify-center gap-6 px-4 py-4 sm:gap-8 sm:px-8 sm:py-6 lg:gap-10 [@media(max-height:700px)]:gap-4 [@media(max-height:700px)]:py-2">
+        <section aria-labelledby="texdou-title" className="mx-auto w-full max-w-3xl shrink-0 text-center">
+          <h1
+            id="texdou-title"
+            className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl [@media(max-height:700px)]:text-4xl"
           >
-            Direction Générale des Douanes · Madagascar
-          </div>
-
-          {/* Headline */}
-          <h1 className="mb-4 text-3xl leading-[1.15] font-extrabold tracking-tight text-foreground sm:text-4xl">
             TEXDOU
           </h1>
-
-          {/* Subtitle */}
-          <p className="mx-auto font-bol mb-3 max-w-3xl text-lg leading-7 text-foreground">
-            La plateforme officielle de consultation des textes réglementaires
-            douaniers malagasy : lois, décrets, circulaires et tarifs, classés
-            et accessibles en toute simplicité.
+          <p className="mx-auto mt-3 max-w-2xl text-base font-medium leading-snug sm:text-lg [@media(max-height:700px)]:mt-2">
+            Les textes douaniers, accessibles dans un espace de consultation unique.
           </p>
-          <p
-            className="mx-auto mb-9 max-w-2xl text-sm leading-6 sm:text-sm text-foreground"
-          >
-            Un point d'accès unique, pensé pour les agents de l'administration,
-            les opérateurs économiques et tout citoyen souhaitant comprendre la
-            réglementation douanière en vigueur à Madagascar.
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:text-sm">
+            Explorez les lois, décrets, circulaires et dispositions réglementaires
+            douanières de Madagascar, dans une interface claire et structurée,
+            destinée aux agents, aux opérateurs économiques et au grand public.
           </p>
 
-          {/* Points forts */}
-          <div className="mb-9 grid grid-cols-1 gap-3 py-7 sm:grid-cols-3">
-            {HIGHLIGHTS.map(({ icon: Icon, title, desc }) => (
-              <div
-                key={title}
-                className="flex flex-col items-center gap-2 px-2 text-center"
-              >
-                <div
-                  className="flex items-center justify-center rounded-[10px]"
-                  style={{ width: 40, height: 40, background: C.bluePale }}
-                >
-                  <Icon className="size-4.5" style={{ color: C.blue }} />
-                </div>
-                <h3 className="text-base font-bold text-foreground">
-                  {title}
-                </h3>
-                <p className="text-[14px] leading-5 text-foreground/60">
-                  {desc}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          {/* CTA */}
           <Link
             to="/douane/texdou"
-            className="inline-flex items-center gap-2 rounded-[12px] px-7 py-3 text-sm font-bold text-white no-underline transition-all active:scale-[0.97]"
-            style={{ background: C.blue, height: 48 }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.background = C.blueDark)
-            }
-            onMouseLeave={(e) => (e.currentTarget.style.background = C.blue)}
+            className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [@media(max-height:700px)]:mt-3"
           >
-            Consulter
-            <ArrowRight className="size-4" />
+            Consulter les textes
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
+        </section>
 
-          {/* <p
-            className="mt-5 text-[11px] font-medium"
-            style={{ color: C.mid, opacity: 0.8 }}
-          >
-            Petites remarque qu'on aimerais affichées
-          </p> */}
+        {/* Sur les écrans très bas, préserver l'accès principal plutôt que couper le bouton. */}
+        <section
+          aria-label="Les ressources de TEXDOU"
+          className="shrink-0 [@media(max-height:590px)]:hidden"
+        >
+          <div className="mb-4 text-center [@media(max-height:700px)]:mb-2">
+            <h2 className="text-base font-semibold tracking-tight sm:text-lg">
+              Un accès simplifié à l'information douanière
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground sm:text-sm [@media(max-height:700px)]:hidden">
+              Une plateforme pensée pour faciliter la consultation des textes.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+            {HIGHLIGHTS.map(({ icon: Icon, title, description }) => (
+              <article
+                key={title}
+                className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-card-foreground shadow-sm transition-colors hover:border-primary/30 sm:block sm:p-4 [@media(max-height:700px)]:p-2.5"
+              >
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:mb-3">
+                  <Icon className="size-4.5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground [@media(max-height:700px)]:hidden">
+                    {description}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <footer className="shrink-0 border-t border-border/70 [@media(max-height:590px)]:hidden">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 text-xs text-muted-foreground sm:px-8">
+          <span>Direction Générale des Douanes · Madagascar</span>
+          <span>TEXDOU — Consultation des textes réglementaires</span>
         </div>
-      </section>
-    </div>
+      </footer>
+    </main>
   )
 }

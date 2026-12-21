@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import type { CategorieFilter, DateFilter, RagFilter, SortOrder, StatutFilter, ThemeFilter } from "./textes-section"
+import type { CategorieFilter, DateFilter, SortOrder, StatutFilter, ThemeFilter } from "./textes-section"
 import { useAuthStore } from "@/store/useAuthStore"
 
 // Classes partagées : champs et boutons bien visibles (tokens shadcn)
@@ -39,8 +39,6 @@ export function TextesFiltre({
   themeFilter,
   onThemeFilterChange,
   themeOptions,
-  ragFilter,
-  onRagFilterChange,
   onResetFilters,
   onApply,
   isApplying,
@@ -63,8 +61,6 @@ export function TextesFiltre({
   themeFilter: ThemeFilter
   onThemeFilterChange: (value: ThemeFilter) => void
   themeOptions: string[]
-  ragFilter: RagFilter
-  onRagFilterChange: (value: RagFilter) => void
   onResetFilters: () => void
   onApply: () => void
   isApplying: boolean
@@ -73,9 +69,6 @@ export function TextesFiltre({
   totalCount: number
 }) {
   const {user} = useAuthStore()
-  // Le filtre RAG n'a de sens que pour les rôles qui voient la colonne RAG
-  // (normal ne voit ni la case à cocher RAG, ni le flag d'inclusion).
-  const canFilterRag = user?.role != "normal"
   return (
     <>
       {/* Filters */}
@@ -166,21 +159,6 @@ export function TextesFiltre({
               </SelectContent>
             </Select>
 
-            {canFilterRag && (
-              <Select
-                value={ragFilter}
-                onValueChange={(v) => onRagFilterChange(v as RagFilter)}
-              >
-                <SelectTrigger className={`h-9 w-40 text-sm ${INPUT}`}>
-                  <SelectValue placeholder="RAG" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tous">Indexation : tous</SelectItem>
-                  <SelectItem value="inclus">Indexés</SelectItem>
-                  <SelectItem value="exclus">Non indexés</SelectItem>
-                </SelectContent>
-              </Select>
-            )}
 
             <Button
               variant="outline"

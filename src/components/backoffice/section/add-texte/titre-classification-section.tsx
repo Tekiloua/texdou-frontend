@@ -9,7 +9,12 @@ import { AlignLeft, FileText } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { fetchCategories, fetchStatuts, fetchThemes } from "@/api/api"
 
-import { SectionCard, AddLinkButton, FieldLabel, INPUT } from "./helper/ui-helpers"
+import {
+  SectionCard,
+  AddLinkButton,
+  FieldLabel,
+  INPUT,
+} from "./helper/ui-helpers"
 import { CheckTree } from "./helper/check-tree"
 import { buildCheckTree } from "./lib/classification-utils"
 import { SuggestionBanner } from "./editor/suggestion-banner"
@@ -144,8 +149,12 @@ export function TitreClassificationSection({
 
   const suggestionPreview = [
     metadata?.titre && `Titre : ${metadata.titre}`,
-    suggestedCategorieId && metadata?.categorie_nom && `Catégorie : ${metadata.categorie_nom}`,
-    suggestedStatutId && metadata?.statut_nom && `Statut : ${metadata.statut_nom}`,
+    suggestedCategorieId &&
+      metadata?.categorie_nom &&
+      `Catégorie : ${metadata.categorie_nom}`,
+    suggestedStatutId &&
+      metadata?.statut_nom &&
+      `Statut : ${metadata.statut_nom}`,
     suggestedThemeIds.length > 0 &&
       metadata?.theme_noms &&
       `Thèmes : ${metadata.theme_noms.join(", ")}`,
@@ -246,89 +255,94 @@ export function TitreClassificationSection({
 
       {/* 2. Catégorie / Statut / Thème */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-        <SectionCard
-          icon={<FileText className="h-4 w-4" />}
-          title="Catégorie"
-          subtitle={
-            selectedCatCount > 0
-              ? `${selectedCatCount} sélectionnée${selectedCatCount > 1 ? "s" : ""}`
-              : "Aucune sélection"
-          }
-          action={
-            <AddLinkButton
-              to="/douane/backoffice/add-categorie"
-              label="Nouveau"
-            />
-          }
-        >
-          {isLoadingCategories ? (
-            <p className="py-4 text-center text-xs text-muted-foreground">
-              Chargement des catégories…
-            </p>
-          ) : errorCategories ? (
-            <p className="py-4 text-center text-xs text-destructive">
-              Impossible de charger les catégories.
-            </p>
-          ) : (
-            <div className="max-h-56 overflow-y-auto">
-              <CheckTree
-                items={categoriesTree}
-                selected={categories}
-                onToggle={(id) => handleToggle("categories", id)}
+        <div id="texte-categorie" tabIndex={-1}>
+          <SectionCard
+            icon={<FileText className="h-4 w-4" />}
+            title="Catégorie"
+            subtitle={
+              selectedCatCount > 0
+                ? `${selectedCatCount} sélectionnée${selectedCatCount > 1 ? "s" : ""}`
+                : "Aucune sélection"
+            }
+            action={
+              <AddLinkButton
+                to="/douane/backoffice/add-categorie"
+                label="Nouveau"
               />
-            </div>
-          )}
-          {selectedCatCount > 0 && (
-            <button
-              type="button"
-              onClick={() => clearClassification("categories")}
-              className="mt-3 text-xs text-muted-foreground transition-colors hover:text-destructive"
-            >
-              Effacer la sélection
-            </button>
-          )}
-        </SectionCard>
-
-        <SectionCard
-          icon={<FileText className="h-4 w-4" />}
-          title="Statut du texte"
-          subtitle={
-            selectedStatutCount > 0
-              ? `${selectedStatutCount} sélectionné${selectedStatutCount > 1 ? "s" : ""}`
-              : "Aucune sélection"
-          }
-          action={
-            <AddLinkButton to="/douane/backoffice/add-statut" label="Nouveau" />
-          }
-        >
-          {isLoadingStatuts ? (
-            <p className="py-4 text-center text-xs text-muted-foreground">
-              Chargement des statuts…
-            </p>
-          ) : errorStatuts ? (
-            <p className="py-4 text-center text-xs text-destructive">
-              Impossible de charger les statuts.
-            </p>
-          ) : (
-            <div className="max-h-56 overflow-y-auto">
-              <CheckTree
-                items={statutsTree}
-                selected={statuts}
-                onToggle={(id) => handleToggle("statuts", id)}
+            }
+          >
+            {isLoadingCategories ? (
+              <p className="py-4 text-center text-xs text-muted-foreground">
+                Chargement des catégories…
+              </p>
+            ) : errorCategories ? (
+              <p className="py-4 text-center text-xs text-destructive">
+                Impossible de charger les catégories.
+              </p>
+            ) : (
+              <div className="max-h-56 overflow-y-auto">
+                <CheckTree
+                  items={categoriesTree}
+                  selected={categories}
+                  onToggle={(id) => handleToggle("categories", id)}
+                />
+              </div>
+            )}
+            {selectedCatCount > 0 && (
+              <button
+                type="button"
+                onClick={() => clearClassification("categories")}
+                className="mt-3 text-xs text-muted-foreground transition-colors hover:text-destructive"
+              >
+                Effacer la sélection
+              </button>
+            )}
+          </SectionCard>
+        </div>
+        <div id="texte-statut" tabIndex={-1}>
+          <SectionCard
+            icon={<FileText className="h-4 w-4" />}
+            title="Statut du texte"
+            subtitle={
+              selectedStatutCount > 0
+                ? `${selectedStatutCount} sélectionné${selectedStatutCount > 1 ? "s" : ""}`
+                : "Aucune sélection"
+            }
+            action={
+              <AddLinkButton
+                to="/douane/backoffice/add-statut"
+                label="Nouveau"
               />
-            </div>
-          )}
-          {selectedStatutCount > 0 && (
-            <button
-              type="button"
-              onClick={() => clearClassification("statuts")}
-              className="mt-3 text-xs text-muted-foreground transition-colors hover:text-destructive"
-            >
-              Effacer la sélection
-            </button>
-          )}
-        </SectionCard>
-
+            }
+          >
+            {isLoadingStatuts ? (
+              <p className="py-4 text-center text-xs text-muted-foreground">
+                Chargement des statuts…
+              </p>
+            ) : errorStatuts ? (
+              <p className="py-4 text-center text-xs text-destructive">
+                Impossible de charger les statuts.
+              </p>
+            ) : (
+              <div className="max-h-56 overflow-y-auto">
+                <CheckTree
+                  items={statutsTree}
+                  selected={statuts}
+                  onToggle={(id) => handleToggle("statuts", id)}
+                />
+              </div>
+            )}
+            {selectedStatutCount > 0 && (
+              <button
+                type="button"
+                onClick={() => clearClassification("statuts")}
+                className="mt-3 text-xs text-muted-foreground transition-colors hover:text-destructive"
+              >
+                Effacer la sélection
+              </button>
+            )}
+          </SectionCard>
+        </div>
         <SectionCard
           icon={<FileText className="h-4 w-4" />}
           title="Thème"

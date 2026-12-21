@@ -27,7 +27,7 @@ import {
   TypeOutline,
 } from "lucide-react"
 
-type Role = "normal" | "admin" | "expert"
+type Role = "normal" | "admin" | "expert" | "expert_v2"
 
 const ALL_ROLES: Role[] = ["normal", "admin", "expert"]
 const ADMIN_EXPERT: Role[] = ["admin", "expert"]

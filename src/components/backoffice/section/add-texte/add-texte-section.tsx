@@ -26,6 +26,7 @@ import {
   AlertDialogAction,
 } from "@/components/ui/alert-dialog"
 import { FileText, Send } from "lucide-react"
+import type { FieldErrors } from "react-hook-form"
 import { toast } from "sonner"
 
 import type {
@@ -121,6 +122,10 @@ function AddTexteSession() {
   const resetStore = useAddTexteStore((s) => s.reset)
 
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [apiErrorDetails, setApiErrorDetails] = useState<{
+    status: string
+    detail: string
+  } | null>(null)
   const reindexLexical = false
   // Lexical ne doit pas être monté AVANT le reset du store : sinon son plugin
   // initialHtml peut mémoriser le contenu de la session précédente.
@@ -496,6 +501,56 @@ function AddTexteSession() {
     return fallback
   }
 
+  // Affiche les champs manquants au clic, avec liens utilisables même dans un toast.
+  // Les cibles ont des identifiants stables dans les sections du formulaire.
+  const showValidationErrors = (items: { label: string; target: string }[]) => {
+    if (!items.length) return false
+    setSubmitError(`${items.length} information(s) obligatoire(s) à compléter.`)
+    toast.error("Formulaire incomplet", {
+      duration: 10000,
+      description: (
+        <div className="mt-2 flex max-h-64 flex-col gap-1 overflow-y-auto">
+          {items.map((item, index) => (
+            <button
+              type="button"
+              key={`${item.target}-${index}`}
+              className="rounded px-2 py-1.5 text-left text-sm underline underline-offset-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
+              onClick={() => {
+                document
+                  .getElementById(item.target)
+                  ?.scrollIntoView({ behavior: "smooth", block: "center" })
+                window.setTimeout(
+                  () =>
+                    document
+                      .getElementById(item.target)
+                      ?.focus({ preventScroll: true }),
+                  350
+                )
+              }}
+            >
+              {index + 1}. {item.label}
+            </button>
+          ))}
+        </div>
+      ),
+    })
+    return true
+  }
+
+  const showApiError = (err: unknown, fallback: string) => {
+    const response = (
+      err as { response?: { status?: number; data?: { detail?: unknown } } }
+    )?.response
+    const detail = extractErrorMessage(err, fallback)
+    setApiErrorDetails({
+      status: response?.status
+        ? `HTTP ${response.status}`
+        : "Erreur de connexion ou du serveur",
+      detail: detail.slice(0, 2500),
+    })
+    failOperation(detail)
+  }
+
   // ─── Publication : POST /add-texte (multipart : texte + fichiers +
   // références + liens utiles) ─────────────────────────────────────────────
   const publishMutation = useMutation({
@@ -520,11 +575,10 @@ function AddTexteSession() {
       confirmHttpCompletion()
     },
     onError: (err: unknown) => {
-      const message = extractErrorMessage(
+      showApiError(
         err,
         "Une erreur est survenue lors de la publication du texte."
       )
-      failOperation(message)
     },
   })
 
@@ -568,11 +622,10 @@ function AddTexteSession() {
       // SSE "done" : seul événement autorisé à confirmer le succès.
     },
     onError: (err: unknown) => {
-      const message = extractErrorMessage(
+      showApiError(
         err,
         "Une erreur est survenue lors de l'enregistrement des modifications."
       )
-      failOperation(message)
     },
   })
 
@@ -591,9 +644,10 @@ function AddTexteSession() {
     // backend (voir documentsLoading dans useAddTexteStore). Le bouton est
     // déjà désactivé dans ce cas, mais on bloque aussi ici par sécurité.
     if (isEditMode && (!hasPrefilled || documentsLoading)) {
-      setSubmitError(
+      const message =
         "Chargement des documents existants en cours, veuillez patienter avant d'enregistrer."
-      )
+      setSubmitError(message)
+      toast.error("Enregistrement impossible", { description: message })
       return
     }
 
@@ -604,11 +658,15 @@ function AddTexteSession() {
     const statutId = statuts.size > 0 ? Number(Array.from(statuts)[0]) : null
 
     if (!categorieId) {
-      setSubmitError("Veuillez sélectionner une catégorie.")
+      showValidationErrors([
+        { label: "Catégorie obligatoire", target: "texte-categorie" },
+      ])
       return
     }
     if (!statutId) {
-      setSubmitError("Veuillez sélectionner un statut.")
+      showValidationErrors([
+        { label: "Statut obligatoire", target: "texte-statut" },
+      ])
       return
     }
 
@@ -741,23 +799,62 @@ function AddTexteSession() {
 
   // En mode édition, on demande toujours confirmation avant d'enregistrer.
   // En mode création on publie directement (comportement inchangé).
-  const onSubmit = handleSubmit((values) => {
-    if (
-      !values.signataires.length ||
-      values.signataires.some(
-        (s) => !s.nom.trim() || s.nom.trim().toLowerCase() === "vide"
-      )
-    ) {
-      toast.error("Renseignez le nom de chaque signataire (au moins un).")
-      return
+  const validateRequired = (
+    values: TexteFormValues,
+    formErrors?: FieldErrors<TexteFormValues>
+  ) => {
+    const missing: { label: string; target: string }[] = []
+    if (!values.titre?.trim() || formErrors?.titre) {
+      missing.push({ label: "Titre du texte obligatoire", target: "titre" })
     }
-    if (isEditMode) {
-      setPendingValues(values)
-      setSaveDialogOpen(true)
-      return
+    if (!categories.size || !Number(Array.from(categories)[0])) {
+      missing.push({
+        label: "Sélectionner une catégorie",
+        target: "texte-categorie",
+      })
     }
-    performSubmit(values)
-  })
+    if (!statuts.size || !Number(Array.from(statuts)[0])) {
+      missing.push({ label: "Sélectionner un statut", target: "texte-statut" })
+    }
+    if (!values.signataires?.length) {
+      missing.push({
+        label: "Ajouter au moins un signataire",
+        target: "texte-signataires",
+      })
+    } else {
+      values.signataires.forEach((signataire, index) => {
+        if (
+          !signataire.nom?.trim() ||
+          signataire.nom.trim().toLowerCase() === "vide"
+        ) {
+          missing.push({
+            label: `Nom du signataire ${index + 1} obligatoire`,
+            target: `signataire-nom-${index}`,
+          })
+        }
+      })
+    }
+    // Le backend traite numéro, date, thèmes, résumé, mots-clés et contenu
+    // comme facultatifs. Aucune obligation artificielle n'est ajoutée ici.
+    return !showValidationErrors(missing)
+  }
+
+  // Le second callback est crucial : react-hook-form peut bloquer le submit
+  // avant l'entrée dans le premier callback (ex. titre requis).
+  const onSubmit = handleSubmit(
+    (values) => {
+      if (!validateRequired(values)) return
+      if (isEditMode) {
+        setPendingValues(values)
+        setSaveDialogOpen(true)
+        return
+      }
+      performSubmit(values)
+    },
+    (formErrors) => {
+      validateRequired(getValues(), formErrors)
+    }
+  )
 
   const confirmSave = () => {
     if (pendingValues) performSubmit(pendingValues)
@@ -909,6 +1006,39 @@ function AddTexteSession() {
           />
         </div>
       </div>
+
+      {/* Détails API : aucun secret ni traceback serveur affiché. */}
+      <AlertDialog
+        open={Boolean(apiErrorDetails)}
+        onOpenChange={(open) => {
+          if (!open) setApiErrorDetails(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Erreur lors de l'enregistrement</AlertDialogTitle>
+            <AlertDialogDescription>
+              Le serveur a refusé la demande. Vos champs restent renseignés.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="max-h-64 overflow-y-auto rounded-md border bg-muted/40 p-3 text-sm">
+            <p className="mb-2 font-semibold text-destructive">
+              {apiErrorDetails?.status}
+            </p>
+            <p className="break-words whitespace-pre-wrap">
+              {apiErrorDetails?.detail}
+            </p>
+          </div>
+          <AlertDialogFooter>
+            <Button
+              className={BTN_PRIMARY}
+              onClick={() => setApiErrorDetails(null)}
+            >
+              Fermer
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Confirmation d'enregistrement des modifications */}
       <AlertDialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>

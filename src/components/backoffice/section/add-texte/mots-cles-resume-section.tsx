@@ -8,6 +8,7 @@ import type {
 import { AlignLeft, Sparkles } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
 
 import { SectionCard, FieldLabel, INPUT, BTN_OUTLINE } from "./helper/ui-helpers"
 import {
@@ -67,12 +68,12 @@ export function MotsClesResumeSection({
 }: MotsClesResumeSectionProps) {
   const resumeHtml = useAddTexteStore((s) => s.resumeHtml)
   const setResumeHtml = useAddTexteStore((s) => s.setResumeHtml)
+  const documentHtml = useAddTexteStore((s) => s.documentHtml)
   const hasPrefilled = useAddTexteStore((s) => s.hasPrefilled)
   const setContentDirty = useAddTexteStore((s) => s.setContentDirty)
 
   const {
     combined,
-    hasExtractableText,
     generateAllSuggestions,
     resolveCombinedSummary,
     resolveCombinedKeywords,
@@ -90,6 +91,18 @@ export function MotsClesResumeSection({
 
   const isGenerating =
     combined.summaryStatus === "loading" || combined.keywordsStatus === "loading"
+
+  // En création comme en édition, autoriser une génération à la demande à partir
+  // du document Lexical si aucun fichier n'a fourni de texte analysé.
+  const handleGenerate = useCallback(() => {
+    const fallback = new DOMParser().parseFromString(documentHtml || "", "text/html").body.textContent?.trim() ?? ""
+    if (!fallback && !combined.hasExtractableText) {
+      toast.error("Ajoutez du contenu au texte ou analysez un document avant de générer.")
+      return
+    }
+    void generateAllSuggestions(fallback)
+  }, [documentHtml, generateAllSuggestions, combined.hasExtractableText])
+
 
   const handleResumeChange = useCallback(
     (html: string) => {
@@ -141,25 +154,20 @@ export function MotsClesResumeSection({
 
   return (
     <>
-      {/* Déclenchement manuel des suggestions (résumé + mots-clés +
-          métadonnées administratives/classification), une fois l'import des
-          documents terminé. Reste actif même après avoir inséré/ignoré le
-          texte extrait d'un document (voir hasExtractableText plus haut). */}
-      {hasExtractableText && (
-        <div className="flex items-center justify-end">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className={`gap-1.5 ${BTN_OUTLINE}`}
-            onClick={() => generateAllSuggestions()}
-            disabled={isGenerating}
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {isGenerating ? "Génération en cours…" : "Générer suggestions"}
-          </Button>
-        </div>
-      )}
+      {/* Toujours visible, y compris en édition et sans document importé. */}
+      <div className="flex items-center justify-end">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className={`gap-1.5 ${BTN_OUTLINE}`}
+          onClick={handleGenerate}
+          disabled={isGenerating}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          {isGenerating ? "Génération en cours…" : "Générer résumé et mots-clés"}
+        </Button>
+      </div>
       {(combined.summaryStatus === "error" || combined.keywordsStatus === "error") && (
         <p className="text-right text-xs text-destructive">
           Échec de la génération du résumé et des mots-clés

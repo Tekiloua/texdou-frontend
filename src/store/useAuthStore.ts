@@ -1,6 +1,6 @@
 import { create } from "zustand"
 
-export type UserRole = "normal" | "expert" | "admin"
+export type UserRole = "normal" | "expert" | "admin" | "expert_v2"
 
 export type User = {
   numero: string

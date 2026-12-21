@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { llmQuotaApi } from "@/api/llm-quota"
+import { useAuthStore } from "@/store/useAuthStore"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   addUserRequest,
@@ -53,12 +53,14 @@ import {
 const ROLE_VARIANT: Record<UserRole, "default" | "secondary" | "outline"> = {
   admin: "default",
   expert: "secondary",
+  expert_v2: "default",
   normal: "outline",
 }
 
 const ROLE_ICON: Record<UserRole, React.ReactNode> = {
   normal: <ShieldQuestion />,
   expert: <ShieldAlert />,
+  expert_v2: <ShieldCheck />,
   admin: <ShieldCheck />,
 }
 
@@ -108,52 +110,12 @@ function TableSkeleton() {
   )
 }
 
-// ─── Réinitialisation manuelle du quota LLM (permission page:users) ───────
-function UserQuotaPanel() {
-  const client = useQueryClient()
-  const [target, setTarget] = useState<number | "all" | null>(null)
-  const { data: quotas = [], isError } = useQuery({ queryKey: ["llm-quota-users"], queryFn: llmQuotaApi.users })
-  const reset = useMutation({
-    mutationFn: (value: number | "all") => llmQuotaApi.reset(value === "all" ? { all_users: true } : { user_id: value }),
-    onSuccess: () => {
-      setTarget(null)
-      client.invalidateQueries({ queryKey: ["llm-quota-users"] })
-      client.invalidateQueries({ queryKey: ["llm-quota-me"] })
-    },
-  })
-  return (
-    <Card className="gap-3 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div><p className="text-sm font-semibold">Consommation LLM</p><p className="text-xs text-muted-foreground">Réinitialisation manuelle des compteurs individuels.</p></div>
-        <Button type="button" variant="outline" size="sm" disabled={quotas.length === 0} onClick={() => setTarget("all")}>Tout réinitialiser</Button>
-      </div>
-      {isError && <p role="alert" className="text-xs text-destructive">Impossible de charger les consommations.</p>}
-      <div className="max-h-52 overflow-auto divide-y rounded-md border">
-        {quotas.map((u) => (
-          <div key={u.user_id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-            <span className="min-w-0 truncate">{u.username || u.numero} ({u.numero}) · {u.tokens_used.toLocaleString("fr-FR")} tokens</span>
-            <Button type="button" variant="outline" size="sm" onClick={() => setTarget(u.user_id)}>Réinitialiser</Button>
-          </div>
-        ))}
-      </div>
-      {reset.isError && <p role="alert" className="text-xs text-destructive">Échec de la réinitialisation.</p>}
-      <AlertDialog open={target !== null} onOpenChange={(open) => { if (!open) setTarget(null) }}>
-        <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>Confirmer la réinitialisation ?</AlertDialogTitle><AlertDialogDescription>Le compteur {target === "all" ? "de tous les utilisateurs" : "de cet utilisateur"} sera remis à zéro. L'historique reste conservé.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <Button type="button" disabled={reset.isPending} onClick={() => { if (target !== null) reset.mutate(target) }}>Confirmer</Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </Card>
-  )
-}
-
 // ─── Composant principal ──────────────────────────────────────────────────────
 
 export const Users = () => {
   const queryClient = useQueryClient()
+  const currentUser = useAuthStore((s) => s.user)
+  const isExpertV2 = currentUser?.role === "expert_v2"
 
   const {
     data: users,
@@ -182,6 +144,7 @@ export const Users = () => {
     if (!users) return []
     const term = search.trim().toLowerCase()
     return users.filter((u) => {
+      if (u.role === "expert_v2") return false
       const matchesSearch =
         term.length === 0 ||
         (u.username ?? "").toLowerCase().includes(term) ||
@@ -276,9 +239,9 @@ export const Users = () => {
         initialValues={initialValues}
         onSubmit={handleSubmit}
         isPending={isPending}
+        canAssignExpert={isExpertV2}
+        protectedAccount={editingUser?.role === "expert_v2" || (!isExpertV2 && editingUser?.role === "expert")}
       />
-
-      <UserQuotaPanel />
 
       <Card className="gap-0 overflow-hidden py-0">
         <UserFiltre onDeleteClick={() => setDeleteConfirmOpen(true)} />
@@ -324,6 +287,7 @@ export const Users = () => {
                 >
                   <TableCell className="pl-4">
                     <Checkbox
+                      disabled={user.role === "expert_v2" || (!isExpertV2 && user.role === "expert")}
                       checked={selectedIds.has(user.id)}
                       onCheckedChange={() => toggleSelected(user.id)}
                       aria-label={`Sélectionner ${user.username ?? user.numero}`}
@@ -346,13 +310,16 @@ export const Users = () => {
                   <TableCell className="pr-4 text-right">
                     <Button
                       type="button"
-                      variant="ghost"
-                      size="icon"
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5 border-foreground/30"
                       title="Modifier"
                       aria-label={`Modifier ${user.username ?? user.numero}`}
+                      disabled={user.role === "expert_v2" || (!isExpertV2 && user.role === "expert")}
                       onClick={() => openEditDialog(user)}
                     >
-                      <Pencil />
+                      <Pencil className="size-3.5" />
+                      Modifier
                     </Button>
                   </TableCell>
                 </TableRow>

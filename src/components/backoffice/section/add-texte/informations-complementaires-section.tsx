@@ -245,7 +245,11 @@ export function InformationsComplementairesSection({
           />
         </div>
 
-        <div className="col-span-full space-y-2">
+        <div
+          id="texte-signataires"
+          tabIndex={-1}
+          className="col-span-full space-y-2"
+        >
           <FieldLabel>Signataires (au moins un)</FieldLabel>
           {fields.map((field, i) => (
             <div
@@ -261,7 +265,8 @@ export function InformationsComplementairesSection({
                   variant="outline"
                   size="sm"
                   disabled={i === 0}
-                  onClick={() => move(i, i - 1)} className={BTN_OUTLINE}
+                  onClick={() => move(i, i - 1)}
+                  className={BTN_OUTLINE}
                   aria-label="Monter"
                 >
                   ↑
@@ -271,7 +276,8 @@ export function InformationsComplementairesSection({
                   variant="outline"
                   size="sm"
                   disabled={i === fields.length - 1}
-                  onClick={() => move(i, i + 1)} className={BTN_OUTLINE}
+                  onClick={() => move(i, i + 1)}
+                  className={BTN_OUTLINE}
                   aria-label="Descendre"
                 >
                   ↓
@@ -312,7 +318,7 @@ export function InformationsComplementairesSection({
           <Button
             type="button"
             variant="outline"
-                        className={`h-8 gap-1.5 text-xs ${BTN_OUTLINE}`}
+            className={`h-8 gap-1.5 text-xs ${BTN_OUTLINE}`}
 
             size="sm"
             onClick={() => append({ nom: "", titre: "" })}
@@ -478,11 +484,15 @@ export function InformationsComplementairesSection({
                 className={`mt-1 h-10 ${INPUT}`}
               />
             </div>
-            {lienError && <p className="text-xs text-destructive">{lienError}</p>}
+            {lienError && (
+              <p className="text-xs text-destructive">{lienError}</p>
+            )}
           </div>
 
           <AlertDialogFooter>
-            <AlertDialogCancel className={BTN_OUTLINE}>Annuler</AlertDialogCancel>
+            <AlertDialogCancel className={BTN_OUTLINE}>
+              Annuler
+            </AlertDialogCancel>
             <Button
               type="button"
               onClick={handleAddLienUtile}

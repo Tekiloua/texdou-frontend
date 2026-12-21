@@ -1,8 +1,8 @@
-import api from "@/api/client"
 "use client"
 
 import * as React from "react"
 import { LoaderCircle } from "lucide-react"
+import { toast } from "sonner"
 import {
   AlertDialog,
   AlertDialogContent,
@@ -16,7 +16,6 @@ import {
 import {
   deleteTextes,
   updateTextePublish,
-  fetchTextesInclusion,
   fetchTextes,
   fetchTextesPublics,
 } from "@/api/api"
@@ -54,10 +53,6 @@ export type SortOrder = "chargement" | "recent" | "ancien"
 export type CategorieFilter = "toutes" | string
 export type StatutFilter = "tous" | string
 export type ThemeFilter = "tous" | string
-// Filtre sur l'inclusion RAG (voir TexteRow.rag, calculé côté frontend à
-// partir de l'état réel des chunks Chroma des documents liés).
-export type RagFilter = "tous" | "inclus" | "exclus"
-
 export interface TexteRow {
   id: string
   titre: string
@@ -65,11 +60,6 @@ export interface TexteRow {
   statut: string
   themes: string[]
   publish: 0 | 1 | number
-  rag: 0 | 1 | number
-  // True si au moins un document est lié à ce texte. Utilisé par
-  // TextesTable pour afficher "NonDispo" à la place de la case à cocher
-  // RAG quand aucun document n'est rattaché (donc rien à inclure/exclure).
-  hasDocuments: boolean
   dateMiseEnVigueurISO: string | null
   dateMiseEnVigueur: string
 }
@@ -121,20 +111,9 @@ export const TextesSection = () => {
     return map
   }, [associations, allDocuments])
 
-  // Les chunks RAG appartiennent au texte Lexical, pas aux documents.
-  const texteIds = React.useMemo(() => (dataTextes ?? []).map(t => String(t.id)), [dataTextes])
-  const { data: ragInclusionStatus = {} } = useQuery({
-    queryKey: ["textes-inclusion", texteIds],
-    queryFn: () => fetchTextesInclusion(texteIds),
-    enabled: user?.role !== "normal" && texteIds.length > 0,
-  })
-
   const textes: TexteRow[] = React.useMemo(() => {
     return (dataTextes ?? []).map((t) => {
       const id = String(t.id ?? "")
-      const ragState = ragInclusionStatus[id]
-      const ragChecked = Boolean(ragState?.inclus)
-      const hasDocuments = Boolean(ragState?.indexed) // capacité RAG du texte Lexical
 
       const dateMiseEnVigueurISO = t.date_mise_en_vigueur
         ? new Date(t.date_mise_en_vigueur).toISOString()
@@ -146,9 +125,7 @@ export const TextesSection = () => {
         categorie: t.categorie ?? "—",
         statut: t.statut ?? "—",
         themes: t.themes ?? [],
-        publish: t.publish ?? 0,
-        rag: ragChecked ? 1 : 0,
-        hasDocuments,
+        publish: Number(t.publish) === 1 ? 1 : 0,
         // Date brute (ISO), utilisée pour le filtrage/tri
         dateMiseEnVigueurISO,
         dateMiseEnVigueur: t.date_mise_en_vigueur
@@ -160,7 +137,7 @@ export const TextesSection = () => {
           : "—",
       }
     })
-  }, [dataTextes, documentsByTexte, ragInclusionStatus])
+  }, [dataTextes])
 
   // ── Options du filtre Catégorie : dérivées de l'ensemble des textes
   // (non filtré), triées alphabétiquement, sans doublons ni valeur vide. ──
@@ -194,7 +171,6 @@ export const TextesSection = () => {
   const DEFAULT_DATE_FILTER: DateFilter = "toutes-dates"
   const DEFAULT_SORT_ORDER: SortOrder = "chargement"
   const DEFAULT_CATEGORIE_FILTER: CategorieFilter = "toutes"
-  const DEFAULT_RAG_FILTER: RagFilter = "tous"
   const DEFAULT_STATUT_FILTER: StatutFilter = "tous"
   const DEFAULT_THEME_FILTER: ThemeFilter = "tous"
 
@@ -205,8 +181,6 @@ export const TextesSection = () => {
     React.useState<SortOrder>(DEFAULT_SORT_ORDER)
   const [draftCategorieFilter, setDraftCategorieFilter] =
     React.useState<CategorieFilter>(DEFAULT_CATEGORIE_FILTER)
-  const [draftRagFilter, setDraftRagFilter] =
-    React.useState<RagFilter>(DEFAULT_RAG_FILTER)
   const [draftStatutFilter, setDraftStatutFilter] = React.useState<StatutFilter>(DEFAULT_STATUT_FILTER)
   const [draftThemeFilter, setDraftThemeFilter] = React.useState<ThemeFilter>(DEFAULT_THEME_FILTER)
 
@@ -218,8 +192,6 @@ export const TextesSection = () => {
     React.useState<SortOrder>(DEFAULT_SORT_ORDER)
   const [categorieFilter, setCategorieFilter] =
     React.useState<CategorieFilter>(DEFAULT_CATEGORIE_FILTER)
-  const [ragFilter, setRagFilter] =
-    React.useState<RagFilter>(DEFAULT_RAG_FILTER)
   const [statutFilter, setStatutFilter] = React.useState<StatutFilter>(DEFAULT_STATUT_FILTER)
   const [themeFilter, setThemeFilter] = React.useState<ThemeFilter>(DEFAULT_THEME_FILTER)
 
@@ -237,7 +209,6 @@ export const TextesSection = () => {
       setDateFilter(draftDateFilter)
       setSortOrder(draftSortOrder)
       setCategorieFilter(draftCategorieFilter)
-      setRagFilter(draftRagFilter)
       setStatutFilter(draftStatutFilter)
       setThemeFilter(draftThemeFilter)
       setVisibleCount(PAGE_SIZE)
@@ -250,17 +221,6 @@ export const TextesSection = () => {
     id: string
     titre: string
     nextValue: 0 | 1
-  } | null>(null)
-
-  // ── Bascule RAG (checkbox "RAG" du tableau) ─────────────────────────────
-  // nextValue = état voulu après confirmation ; documentNames = noms des
-  // documents liés au texte, utilisés pour retrouver leurs chunks dans
-  // Chroma (metadata "source") et basculer leur champ "inclus".
-  const [ragTarget, setRagTarget] = React.useState<{
-    id: string
-    titre: string
-    nextValue: 0 | 1
-    documentNames: string[]
   } | null>(null)
 
   const deleteMutation = useMutation({
@@ -277,9 +237,16 @@ export const TextesSection = () => {
   const publishMutation = useMutation({
     mutationFn: ({ id, publish }: { id: string; publish: 0 | 1 }) =>
       updateTextePublish(id, publish),
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
       setPublishTarget(null)
-      queryClient.invalidateQueries({ queryKey: ["textes"] })
+      toast.success(variables.publish === 1 ? "Texte rendu public." : "Texte retiré du public.")
+      void queryClient.invalidateQueries({ queryKey: ["textes"] })
+      void queryClient.invalidateQueries({ queryKey: ["textes-publics"] })
+    },
+    onError: (error) => {
+      toast.error("Impossible de modifier la visibilité publique du texte.", {
+        description: error instanceof Error ? error.message : undefined,
+      })
     },
   })
 
@@ -296,29 +263,6 @@ export const TextesSection = () => {
       id: publishTarget.id,
       publish: publishTarget.nextValue,
     })
-  }
-
-  // Inclusion des vecteurs Lexical, identifiés par texte_id (pas par PDF).
-  const ragMutation = useMutation({
-    mutationFn: async ({ id, nextValue }: { id: string; nextValue: 0 | 1 }) => {
-      void nextValue
-      await api.post(`/chroma/textes-indexes/${id}/index`)
-    },
-    onError: (error) => window.alert(String((error as {response?: {data?: {detail?: string}}}).response?.data?.detail || error)),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["chroma-autonomous"] })
-      setRagTarget(null)
-      queryClient.invalidateQueries({ queryKey: ["textes-inclusion"] })
-    },
-  })
-
-  const askToggleRag = React.useCallback((id: string, titre: string, current: number) => {
-    setRagTarget({ id, titre, nextValue: current === 1 ? 0 : 1, documentNames: [] })
-  }, [])
-
-  const confirmToggleRag = () => {
-    if (!ragTarget) return
-    ragMutation.mutate({ id: ragTarget.id, nextValue: ragTarget.nextValue })
   }
 
   // ---- Filtering ----------------------------------------------------------
@@ -353,9 +297,6 @@ export const TextesSection = () => {
       if (statutFilter !== "tous" && t.statut !== statutFilter) return false
       if (themeFilter !== "tous" && !t.themes.includes(themeFilter)) return false
 
-      if (ragFilter === "inclus" && t.rag !== 1) return false
-      if (ragFilter === "exclus" && t.rag !== 0) return false
-
       return true
     })
 
@@ -378,7 +319,7 @@ export const TextesSection = () => {
     }
 
     return result
-  }, [textes, search, dateFilter, sortOrder, categorieFilter, statutFilter, themeFilter, ragFilter])
+  }, [textes, search, dateFilter, sortOrder, categorieFilter, statutFilter, themeFilter])
 
   // ── Lignes réellement affichées : les `visibleCount` premières du
   // résultat filtré. Le bouton "Voir plus" augmente ce compteur. ──────────
@@ -419,14 +360,12 @@ export const TextesSection = () => {
     setDraftDateFilter(DEFAULT_DATE_FILTER)
     setDraftSortOrder(DEFAULT_SORT_ORDER)
     setDraftCategorieFilter(DEFAULT_CATEGORIE_FILTER)
-    setDraftRagFilter(DEFAULT_RAG_FILTER)
     setDraftStatutFilter(DEFAULT_STATUT_FILTER)
     setDraftThemeFilter(DEFAULT_THEME_FILTER)
     setSearch(DEFAULT_SEARCH)
     setDateFilter(DEFAULT_DATE_FILTER)
     setSortOrder(DEFAULT_SORT_ORDER)
     setCategorieFilter(DEFAULT_CATEGORIE_FILTER)
-    setRagFilter(DEFAULT_RAG_FILTER)
     setStatutFilter(DEFAULT_STATUT_FILTER)
     setThemeFilter(DEFAULT_THEME_FILTER)
     setOngletFilter("tous")
@@ -474,8 +413,6 @@ export const TextesSection = () => {
         themeFilter={draftThemeFilter}
         onThemeFilterChange={setDraftThemeFilter}
         themeOptions={themeOptions}
-        ragFilter={draftRagFilter}
-        onRagFilterChange={setDraftRagFilter}
         onResetFilters={resetFilters}
         onApply={applyFilters}
         isApplying={isApplyingFilters}
@@ -490,7 +427,7 @@ export const TextesSection = () => {
         onToggleOne={toggleOne}
         onToggleAll={toggleAll}
         onAskTogglePublish={askTogglePublish}
-        onAskToggleRag={askToggleRag}
+        publishPending={publishMutation.isPending}
         onResetFilters={resetFilters}
         documentsByTexte={documentsByTexte}
         isApplyingFilters={isApplyingFilters}
@@ -570,7 +507,10 @@ export const TextesSection = () => {
             </AlertDialogCancel>
             <AlertDialogAction
               className={BTN_PRIMARY}
-              onClick={confirmTogglePublish}
+              onClick={(event) => {
+                event.preventDefault() // garder le dialogue ouvert jusqu’au succès de l’API
+                confirmTogglePublish()
+              }}
               disabled={publishMutation.isPending}
             >
               {publishMutation.isPending ? "Mise à jour…" : "Confirmer"}
@@ -579,37 +519,7 @@ export const TextesSection = () => {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Confirmation de bascule RAG */}
-      <AlertDialog
-        open={ragTarget !== null}
-        onOpenChange={(open) => !open && setRagTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Indexer ce texte ?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Le contenu actuel de {ragTarget?.titre} sera copié dans ChromaDB. Une copie précédente sera remplacée.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel
-              disabled={ragMutation.isPending}
-              className={BTN_OUTLINE}
-            >
-              Annuler
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className={BTN_PRIMARY}
-              onClick={confirmToggleRag}
-              disabled={ragMutation.isPending}
-            >
-              {ragMutation.isPending ? "Mise à jour…" : "Confirmer"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+
     </div>
   )
 }

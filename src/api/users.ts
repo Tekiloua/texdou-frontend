@@ -2,13 +2,14 @@ import api from "./client"
 
 // ─── Utilisateurs (backoffice, admin) ──────────────────────────────────────
 
-export type UserRole = "normal" | "expert" | "admin"
+export type UserRole = "normal" | "expert" | "admin" | "expert_v2"
 
 export interface UserRecord {
   id: number
   username: string | null
   numero: string
   role: UserRole
+  is_active: boolean
 }
 
 export interface UserCreatePayload {
@@ -23,6 +24,7 @@ export interface UserUpdatePayload {
   numero?: number
   password?: string
   role?: UserRole
+  is_active?: boolean
 }
 
 export const fetchUsers = () => api.get<UserRecord[]>("/users").then((r) => r.data)

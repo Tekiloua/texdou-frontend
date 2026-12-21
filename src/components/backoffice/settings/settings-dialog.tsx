@@ -1,3 +1,5 @@
+import { ResetSection } from "@/components/backoffice/settings/reset-section"
+import { useAuthStore } from "@/store/useAuthStore"
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -109,7 +111,8 @@ type Role = "normal" | "admin" | "expert"
 // Volontairement réduit par rapport aux paramètres de Claude.ai : seules les
 // sections pertinentes pour ce projet sont gardées.
 // L'ordre du tableau = l'ordre dans la sidebar.
-type SettingsSectionId = "apparence" | "documents" | "prompt" | "env" | "acces"
+type SettingsSectionId =
+  "apparence" | "documents" | "prompt" | "env" | "acces" | "reset" | "quota"
 
 const SETTINGS_SECTIONS: {
   id: SettingsSectionId
@@ -155,12 +158,29 @@ const SETTINGS_SECTIONS: {
   },
   {
     id: "acces",
-    label: "Accès",
-    title: "Gestion des accès",
+    label: "Gestion des rôles",
+    title: "Gestion des rôles et permissions",
     description:
       "Définissez ce que chaque type d'utilisateur peut voir et utiliser.",
     roles: ["expert"],
     icon: <ShieldCheckIcon className="size-4" />,
+  },
+  {
+    id: "reset",
+    label: "Réinitialisation",
+    title: "Réinitialisation des données",
+    description: "Suppression contrôlée des données PostgreSQL et ChromaDB.",
+    roles: ["expert"],
+    icon: <TrashIcon className="size-4" />,
+  },
+  {
+    id: "quota",
+    label: "Seuil de régression LLM",
+    title: "Seuil de régression LLM",
+    description:
+      "Configuration du seuil de consommation et réinitialisation des compteurs LLM.",
+    roles: ["expert"],
+    icon: <ArrowCounterClockwiseIcon className="size-4" />,
   },
 ]
 
@@ -175,10 +195,18 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
     React.useState<SettingsSectionId>("apparence")
 
   // Sections visibles pour le rôle courant (ordre conservé).
+  const currentRole = useAuthStore((state) => state.user?.role)
   const visibleSections = React.useMemo(
     () =>
-      SETTINGS_SECTIONS.filter((s) => canAccess(`settings:${s.id}`, s.roles)),
-    [canAccess]
+      SETTINGS_SECTIONS.filter((s) =>
+        s.id === "reset"
+          ? currentRole === "expert_v2"
+          : s.id === "quota"
+            ? canAccess("settings:env", s.roles)
+            : (s.id !== "acces" || currentRole === "expert_v2") &&
+              canAccess(`settings:${s.id}`, s.roles)
+      ),
+    [canAccess, currentRole]
   )
   const canSee = (id: SettingsSectionId) =>
     visibleSections.some((s) => s.id === id)
@@ -281,6 +309,16 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
             {canSee("acces") && (
               <SectionPanel active={current?.id === "acces"}>
                 <AccesSection />
+              </SectionPanel>
+            )}
+            {currentRole === "expert_v2" && (
+              <SectionPanel active={current?.id === "reset"}>
+                <ResetSection />
+              </SectionPanel>
+            )}
+            {canSee("quota") && (
+              <SectionPanel active={current?.id === "quota"}>
+                <QuotaSettingsCard />
               </SectionPanel>
             )}
           </div>
@@ -1736,7 +1774,6 @@ function EnvSection() {
   return (
     <div className="space-y-4">
       <LlmProviderCard />
-      <QuotaSettingsCard />
     </div>
   )
 }
@@ -1760,7 +1797,7 @@ const ACCESS_ROLES: { id: Role; label: string; description: string }[] = [
   {
     id: "expert",
     label: "Expert",
-    description: "Accès complet, y compris la configuration technique.",
+    description: "Permissions configurables par Expert V2.",
   },
 ]
 
@@ -1837,6 +1874,25 @@ const ACCESS_GROUPS: AccessGroup[] = [
     ],
   },
   {
+    id: "actions",
+    title: "Actions sur les utilisateurs",
+    description:
+      "Permissions API indépendantes de l'accès à la page Utilisateurs.",
+    items: [
+      { id: "action:users-create", label: "Créer des utilisateurs", roles: [] },
+      {
+        id: "action:users-update",
+        label: "Modifier des utilisateurs",
+        roles: [],
+      },
+      {
+        id: "action:users-delete",
+        label: "Supprimer des utilisateurs",
+        roles: [],
+      },
+    ],
+  },
+  {
     id: "parametres",
     title: "Sections des paramètres",
     description: "Sections visibles dans cette fenêtre de paramètres.",
@@ -1852,10 +1908,6 @@ const ACCESS_GROUPS: AccessGroup[] = [
 ]
 
 const ALL_ACCESS_ITEMS = ACCESS_GROUPS.flatMap((g) => g.items)
-
-const INITIAL_ACCESS: Record<string, Role[]> = Object.fromEntries(
-  ALL_ACCESS_ITEMS.map((item) => [item.id, item.roles])
-)
 
 function sameRoles(a: Role[] = [], b: Role[] = []): boolean {
   return a.length === b.length && a.every((r) => b.includes(r))
@@ -1900,7 +1952,7 @@ function AccessSwitch({
   )
 }
 
-function AccesSection() {
+export function AccesSection() {
   const queryClient = useQueryClient()
   const { data, isLoading, isError } = useQuery({
     queryKey: ACCESS_QUERY_KEY,
@@ -1911,7 +1963,10 @@ function AccesSection() {
 
   // Matrice enregistrée = défauts du front complétés par la base.
   const saved = React.useMemo<Record<string, Role[]>>(
-    () => ({ ...INITIAL_ACCESS, ...(data?.matrix ?? {}) }),
+    () =>
+      Object.fromEntries(
+        ALL_ACCESS_ITEMS.map((item) => [item.id, data?.matrix?.[item.id] ?? []])
+      ),
     [data]
   )
   const matrix = { ...saved, ...drafts }
@@ -1972,17 +2027,18 @@ function AccesSection() {
         <InfoIcon />
         <AlertTitle>Règles d'accès</AlertTitle>
         <AlertDescription>
-          Les changements s'appliquent à la barre latérale et aux paramètres
-          après enregistrement. Le rôle Expert garde toujours l'accès, pour
-          éviter de se retrouver bloqué hors de la configuration.
+          Les changements s'appliquent aux routes protégées et à la navigation.
+          Expert V2 détient tous les droits et est le seul à pouvoir modifier
+          cette matrice. Les rôles Normal, Admin et Expert ont des accès
+          configurables.
         </AlertDescription>
       </Alert>
       {isError && (
         <Alert variant="destructive">
           <WarningCircleIcon />
           <AlertDescription>
-            Impossible de charger les accès : les valeurs par défaut sont
-            affichées.
+            Impossible de charger les accès. Aucun droit implicite n’est
+            accordé.
           </AlertDescription>
         </Alert>
       )}
@@ -2007,7 +2063,7 @@ function AccesSection() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   {role.label}
-                  {role.id === "expert" && (
+                  {false && role.id === "expert" && (
                     <LockSimpleIcon
                       className="size-3.5 text-muted-foreground"
                       aria-label="Accès verrouillé"
@@ -2083,24 +2139,18 @@ function AccesSection() {
                         )}
                       </TableCell>
                       {ACCESS_ROLES.map((role) => {
-                        const isExpert = role.id === "expert"
-                        const locked = !!item.fixed || isExpert
+                        const locked = !!item.fixed
                         return (
                           <TableCell key={role.id} className="text-center">
                             <div className="flex justify-center">
                               <AccessSwitch
-                                checked={
-                                  isExpert ||
-                                  !!matrix[item.id]?.includes(role.id)
-                                }
+                                checked={!!matrix[item.id]?.includes(role.id)}
                                 disabled={locked}
                                 label={`${role.label} : accès à ${item.label}`}
                                 title={
-                                  isExpert
-                                    ? "L'expert conserve toujours l'accès"
-                                    : item.fixed
-                                      ? "Cette ligne ne peut pas être modifiée"
-                                      : undefined
+                                  item.fixed
+                                    ? "Cette ligne ne peut pas être modifiée"
+                                    : undefined
                                 }
                                 onChange={() => toggle(item.id, role.id)}
                               />

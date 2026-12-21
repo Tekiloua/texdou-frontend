@@ -60,7 +60,7 @@ export const TextesTable = React.memo(function TextesTable({
   onToggleOne,
   onToggleAll,
   onAskTogglePublish,
-  onAskToggleRag,
+  publishPending,
   onResetFilters,
   documentsByTexte,
   isApplyingFilters,
@@ -70,7 +70,7 @@ export const TextesTable = React.memo(function TextesTable({
   onToggleOne: (id: string) => void
   onToggleAll: () => void
   onAskTogglePublish: (id: string, titre: string, current: number) => void
-  onAskToggleRag: (id: string, titre: string, current: number) => void
+  publishPending?: boolean
   onResetFilters: () => void
   documentsByTexte: Map<string, DocumentType[]>
   isApplyingFilters?: boolean
@@ -79,7 +79,7 @@ export const TextesTable = React.memo(function TextesTable({
   const allChecked = ids.length > 0 && ids.every((id) => selected.has(id))
   const { user } = useAuthStore()
   const canManage = user?.role !== "normal"
-  const columnCount = canManage ? 9 : 5
+  const columnCount = canManage ? 8 : 5
 
   return (
     <>
@@ -104,7 +104,6 @@ export const TextesTable = React.memo(function TextesTable({
                 <TableHead className="min-w-48 font-semibold text-foreground">Thèmes</TableHead>
                 <TableHead className="min-w-32 whitespace-nowrap font-semibold text-foreground">Mise en vigueur</TableHead>
                 {canManage && <TableHead className="w-20 text-center font-semibold text-foreground">Public</TableHead>}
-                {canManage && <TableHead className="w-20 text-center font-semibold text-foreground">Indexation</TableHead>}
                 {canManage && <TableHead className="w-28 text-right font-semibold text-foreground">Action</TableHead>}
               </TableRow>
             </TableHeader>
@@ -170,15 +169,11 @@ export const TextesTable = React.memo(function TextesTable({
                             <TableCell className="text-center align-middle">
                               <Checkbox
                                 className="mx-auto border-foreground/40"
-                                checked={t.publish === 1}
-                                onCheckedChange={() => onAskTogglePublish(t.id, t.titre, t.publish)}
-                                aria-label={`Rendre public ${title}`}
+                                checked={Number(t.publish) === 1}
+                                disabled={publishPending}
+                                onCheckedChange={() => onAskTogglePublish(t.id, t.titre, Number(t.publish))}
+                                aria-label={Number(t.publish) === 1 ? `Retirer ${title} du public` : `Rendre ${title} public`}
                               />
-                            </TableCell>
-                          )}
-                          {canManage && (
-                            <TableCell className="text-center align-middle">
-                              <Button variant="outline" size="sm" onClick={() => onAskToggleRag(t.id, t.titre, t.rag)}>Indexer</Button>
                             </TableCell>
                           )}
                           {canManage && (

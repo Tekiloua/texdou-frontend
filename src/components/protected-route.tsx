@@ -40,6 +40,7 @@ const ROLE_RANK: Record<UserRole, number> = {
   normal: 0,
   expert: 1,
   admin:  2,
+  expert_v2: 3,
 }
 
 function hasAccess(userRole: UserRole, required: UserRole): boolean {
