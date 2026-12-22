@@ -260,7 +260,7 @@ function ChatPanel({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="flex w-full items-center gap-3 rounded-xl border border-l-4 border-primary/30 border-l-primary bg-primary/[0.07] px-4 py-3.5 text-sm text-foreground shadow-sm"
+                  className="flex w-full items-center gap-3 rounded-xl border border-primary/30 bg-primary/[0.07] px-4 py-3.5 text-sm text-foreground shadow-sm"
                 >
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
                     <Info aria-hidden="true" className="size-4" />
