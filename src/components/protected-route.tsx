@@ -56,6 +56,17 @@ type ProtectedRouteProps = {
 
 export default function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) {
   const user = useAuthStore((s) => s.user)
+  const isInitializing = useAuthStore((s) => s.isInitializing)
+
+  // Une navigation directe ou un F5 sur le backoffice doit attendre /me :
+  // ne pas rediriger prématurément une session encore valide.
+  if (isInitializing) {
+    return (
+      <div role="status" className="flex min-h-screen items-center justify-center">
+        <span className="text-sm text-muted-foreground">Vérification de la session…</span>
+      </div>
+    )
+  }
 
   if (!user) {
     return <Navigate to="/douane/manager" replace />

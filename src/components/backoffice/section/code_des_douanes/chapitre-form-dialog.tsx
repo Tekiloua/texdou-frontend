@@ -51,7 +51,12 @@ export const ChapitreFormDialog = ({
 }: Props) => {
   const form = useForm<ChapitreFormValues>({
     resolver: zodResolver(chapitreSchema),
-    defaultValues: { titre_id: titreId, numero: "", titre: "", description: "" },
+    defaultValues: {
+      titre_id: titreId,
+      numero: "",
+      titre: "",
+      description: "",
+    },
   })
 
   useEffect(() => {
@@ -69,10 +74,10 @@ export const ChapitreFormDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 bg-card p-0 sm:max-w-lg">
-        <DialogHeader className="border-b px-6 py-5 text-left">
+      <DialogContent className="max-h-[90vh] gap-0 overflow-hidden border border-primary/20 bg-card p-0 shadow-2xl sm:max-w-2xl">
+        <DialogHeader className="border-b border-primary/15 bg-gradient-to-r from-primary/12 via-primary/5 to-transparent px-7 py-6 text-left">
           <div className="flex items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/15 text-primary">
               <BookOpen className="size-4" />
             </span>
             <div className="space-y-0.5">
@@ -80,7 +85,8 @@ export const ChapitreFormDialog = ({
                 {chapitre ? "Modifier le chapitre" : "Ajouter un chapitre"}
               </DialogTitle>
               <DialogDescription className="text-sm">
-                Un chapitre appartient à un titre et regroupe plusieurs articles.
+                Un chapitre appartient à un titre et regroupe plusieurs
+                articles.
               </DialogDescription>
             </div>
           </div>
@@ -92,7 +98,7 @@ export const ChapitreFormDialog = ({
             onSubmit(v)
             onOpenChange(false)
           })}
-          className="grid gap-5 px-6 py-6"
+          className="grid max-h-[60vh] gap-5 overflow-y-auto bg-gradient-to-b from-background to-primary/[0.025] px-7 py-6"
         >
           <div className="grid gap-2">
             <Label htmlFor="ch-titre-parent">Titre</Label>
@@ -127,7 +133,7 @@ export const ChapitreFormDialog = ({
             )}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
+          <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
             <div className="grid content-start gap-2">
               <Label htmlFor="ch-numero">Numéro</Label>
               <Input
@@ -173,7 +179,7 @@ export const ChapitreFormDialog = ({
           </div>
         </form>
 
-        <DialogFooter className="border-t bg-muted/40 px-6 py-4 sm:justify-end">
+        <DialogFooter className="border-t border-primary/15 bg-primary/[0.06] px-7 py-4 sm:justify-end">
           <Button
             type="button"
             variant="outline"

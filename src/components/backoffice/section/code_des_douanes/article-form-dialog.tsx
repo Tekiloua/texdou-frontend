@@ -55,7 +55,13 @@ export const ArticleFormDialog = ({
 }: Props) => {
   const form = useForm<ArticleFormValues>({
     resolver: zodResolver(articleSchema),
-    defaultValues: { chapitre_id: chapitreId, section_id: sectionId ?? null, numero: "", titre: "", contenu: "" },
+    defaultValues: {
+      chapitre_id: chapitreId,
+      section_id: sectionId ?? null,
+      numero: "",
+      titre: "",
+      contenu: "",
+    },
   })
 
   useEffect(() => {
@@ -71,16 +77,18 @@ export const ArticleFormDialog = ({
   }, [open, article, chapitreId])
 
   const chosenChapitreId = form.watch("chapitre_id")
-  const availableSections = titres.flatMap(t=>t.chapitres).find(c=>c.id===chosenChapitreId)?.sections ?? []
+  const availableSections =
+    titres.flatMap((t) => t.chapitres).find((c) => c.id === chosenChapitreId)
+      ?.sections ?? []
   const errors = form.formState.errors
   const titresAvecChapitres = titres.filter((t) => t.chapitres.length > 0)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 bg-card p-0 sm:max-w-lg">
-        <DialogHeader className="border-b px-6 py-5 text-left">
+      <DialogContent className="max-h-[90vh] gap-0 overflow-hidden border border-primary/20 bg-card p-0 shadow-2xl sm:max-w-3xl">
+        <DialogHeader className="border-b border-primary/15 bg-gradient-to-r from-primary/12 via-primary/5 to-transparent px-7 py-6 text-left">
           <div className="flex items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/15 text-primary">
               <FileText className="size-4" />
             </span>
             <div className="space-y-0.5">
@@ -88,7 +96,8 @@ export const ArticleFormDialog = ({
                 {article ? "Modifier l'article" : "Ajouter un article"}
               </DialogTitle>
               <DialogDescription className="text-sm">
-                Renseignez le numéro et le contenu de l'article. L'intitulé est facultatif.
+                Renseignez le numéro et le contenu de l'article. L'intitulé est
+                facultatif.
               </DialogDescription>
             </div>
           </div>
@@ -100,7 +109,7 @@ export const ArticleFormDialog = ({
             onSubmit(v)
             onOpenChange(false)
           })}
-          className="grid max-h-[65vh] gap-5 overflow-y-auto px-6 py-6"
+          className="grid max-h-[65vh] gap-5 overflow-y-auto bg-gradient-to-b from-background to-primary/[0.025] px-7 py-6"
         >
           <div className="grid gap-2">
             <Label htmlFor="art-chapitre">Chapitre</Label>
@@ -110,7 +119,10 @@ export const ArticleFormDialog = ({
               render={({ field }) => (
                 <Select
                   value={field.value !== undefined ? String(field.value) : ""}
-                  onValueChange={(v) => {field.onChange(Number(v)); form.setValue("section_id", null)}}
+                  onValueChange={(v) => {
+                    field.onChange(Number(v))
+                    form.setValue("section_id", null)
+                  }}
                 >
                   <SelectTrigger
                     id="art-chapitre"
@@ -149,17 +161,38 @@ export const ArticleFormDialog = ({
 
           <div className="grid gap-2">
             <Label htmlFor="art-section">Section (facultative)</Label>
-            <Controller control={form.control} name="section_id" render={({field}) => (
-              <Select value={field.value == null ? "none" : String(field.value)} onValueChange={v=>field.onChange(v==="none"?null:Number(v))}>
-                <SelectTrigger id="art-section" className={`h-10 w-full ${INPUT}`}><SelectValue placeholder="Article direct dans le chapitre"/></SelectTrigger>
-                <SelectContent><SelectItem value="none">Aucune — article direct dans le chapitre</SelectItem>
-                  {availableSections.map(s=><SelectItem key={s.id} value={String(s.id)}>Section {s.numero} — {s.titre}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            )}/>
+            <Controller
+              control={form.control}
+              name="section_id"
+              render={({ field }) => (
+                <Select
+                  value={field.value == null ? "none" : String(field.value)}
+                  onValueChange={(v) =>
+                    field.onChange(v === "none" ? null : Number(v))
+                  }
+                >
+                  <SelectTrigger
+                    id="art-section"
+                    className={`h-10 w-full ${INPUT}`}
+                  >
+                    <SelectValue placeholder="Article direct dans le chapitre" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">
+                      Aucune — article direct dans le chapitre
+                    </SelectItem>
+                    {availableSections.map((s) => (
+                      <SelectItem key={s.id} value={String(s.id)}>
+                        Section {s.numero} — {s.titre}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
+          <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
             <div className="grid content-start gap-2">
               <Label htmlFor="art-numero">Numéro</Label>
               <Input
@@ -202,7 +235,7 @@ export const ArticleFormDialog = ({
             <Label htmlFor="art-contenu">Contenu</Label>
             <Textarea
               id="art-contenu"
-              rows={6}
+              rows={9}
               className={INPUT}
               aria-invalid={!!errors.contenu}
               {...form.register("contenu")}
@@ -215,7 +248,7 @@ export const ArticleFormDialog = ({
           </div>
         </form>
 
-        <DialogFooter className="border-t bg-muted/40 px-6 py-4 sm:justify-end">
+        <DialogFooter className="border-t border-primary/15 bg-primary/[0.06] px-7 py-4 sm:justify-end">
           <Button
             type="button"
             variant="outline"

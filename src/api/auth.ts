@@ -12,4 +12,5 @@ export const registerRequest = (data: {
 
 export const logoutRequest = () => api.post("/logout")
 
-export const fetchMe = () => api.get("/me").then((r) => r.data)
+// Une API injoignable ne doit pas immobiliser indéfiniment les routes privées.
+export const fetchMe = () => api.get("/me", { timeout: 8000 }).then((r) => r.data)

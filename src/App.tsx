@@ -2,7 +2,6 @@ import { Chatbot } from "./components/backoffice/chatbot/chatbot"
 import { Navigate, Route, Routes } from "react-router"
 import { LoginForm } from "./components/login-form"
 import { useInitAuth } from "./auth/useInitAuth"
-import { useAuthStore } from "./store/useAuthStore"
 import { TexteDouaniere } from "./components/textedouaniere/texte-douaniere"
 import { TexteDouaniereDetails } from "./components/textedouaniere/texte-douaniere-details"
 import { BackOffice } from "./components/backoffice/backoffice"
@@ -26,24 +25,8 @@ import { BDDVectorielle } from "./components/backoffice/section/bdd_vectorielle/
 
 export default function App() {
   useInitAuth()
-  const { isInitializing } = useAuthStore()
-
-  // On attend que l'appel initial à /me soit terminé avant de rendre les routes.
-  // Sans ça, React voit user=null pendant ~200ms et redirige vers /login
-  // même si l'utilisateur est bien connecté (F5, retour d'onglet...).
-  if (isInitializing) {
-    return (
-      <div
-        className="flex min-h-screen items-center justify-center"
-        style={{ background: "#F0F4FF" }}
-      >
-        <div
-          className="h-8 w-8 animate-spin rounded-full border-4"
-          style={{ borderColor: "#E4E9F7", borderTopColor: "#4F7EF7" }}
-        />
-      </div>
-    )
-  }
+  // Les pages publiques restent accessibles même si /me est lent ou inaccessible.
+  // Seul ProtectedRoute attend la fin de la vérification de session.
 
   return (
     <div
