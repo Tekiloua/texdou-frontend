@@ -104,7 +104,7 @@ import {
 
 // ─── Contrôle d'accès par rôle ──────────────────────────────────────────────
 // Les droits viennent de la matrice en base (hook useAccess) ; `roles` ci-dessous
-// ne sert que de valeur par défaut tant qu'elle n'est pas chargée.
+// est documentaire : le hook refuse toute permission absente de la matrice.
 type Role = "normal" | "admin" | "expert"
 
 // ─── Sections affichées dans la sidebar du dialog ───────────────────────────
@@ -201,10 +201,8 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
       SETTINGS_SECTIONS.filter((s) =>
         s.id === "reset"
           ? currentRole === "expert_v2"
-          : s.id === "quota"
-            ? canAccess("settings:env", s.roles)
-            : (s.id !== "acces" || currentRole === "expert_v2") &&
-              canAccess(`settings:${s.id}`, s.roles)
+          : (s.id !== "acces" || currentRole === "expert_v2") &&
+            canAccess(`settings:${s.id}`, s.roles)
       ),
     [canAccess, currentRole]
   )
@@ -1162,7 +1160,7 @@ function LlmProviderCard() {
   } = useQuery({
     queryKey: ["modeles"],
     queryFn: modelesApi.list,
-    enabled: canAccess("modeles:read", ["expert"]),
+    enabled: canAccess("settings:env", ["expert"]),
   })
   const [drafts, setDrafts] = React.useState<
     Partial<Record<ModelUsage, Partial<ModeleChange>>>
@@ -1272,7 +1270,7 @@ function LlmProviderCard() {
     setSuccess(null)
     setError(null)
   }
-  if (!canAccess("modeles:read", ["expert"])) return null
+  if (!canAccess("settings:env", ["expert"])) return null
   return (
     <Card>
       <CardHeader>
@@ -1353,7 +1351,7 @@ function LlmProviderCard() {
                     setError(null)
                   }}
                   disabled={
-                    !canAccess("modeles:update", ["expert"]) || save.isPending
+                    !canAccess("settings:env", ["expert"]) || save.isPending
                   }
                 >
                   <SelectTrigger className={FIELD_CLASS}>
@@ -1408,7 +1406,7 @@ function LlmProviderCard() {
                             autoComplete="off"
                             spellCheck={false}
                             disabled={
-                              !canAccess("modeles:update", ["expert"]) ||
+                              !canAccess("settings:env", ["expert"]) ||
                               save.isPending
                             }
                             className={cn(
@@ -1473,7 +1471,7 @@ function LlmProviderCard() {
                     variant="outline"
                     size="sm"
                     disabled={
-                      !canAccess("modeles:update", ["expert"]) ||
+                      !canAccess("settings:env", ["expert"]) ||
                       test.isPending ||
                       save.isPending ||
                       !testConfig.model_id ||
@@ -1521,7 +1519,7 @@ function LlmProviderCard() {
             size="sm"
             className="cursor-pointer border border-solid border-primary bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 disabled:opacity-60"
             disabled={
-              !canAccess("modeles:update", ["expert"]) ||
+              !canAccess("settings:env", ["expert"]) ||
               !dirty ||
               !valid ||
               save.isPending
@@ -1563,8 +1561,8 @@ function LlmProviderCard() {
 function QuotaSettingsCard() {
   const { canAccess } = useAccess()
   const client = useQueryClient()
-  const allowedRead = canAccess("settings:env", ["expert"])
-  const allowedWrite = canAccess("settings:env", ["expert"])
+  const allowedRead = canAccess("settings:quota", ["expert"])
+  const allowedWrite = canAccess("settings:quota", ["expert"])
   const { data: settings, isError: settingsError } = useQuery({
     queryKey: ["llm-quota-settings"],
     queryFn: llmQuotaApi.settings,
@@ -1781,7 +1779,7 @@ function EnvSection() {
 // ─── Accès ───────────────────────────────────────────────────────────────────
 // Matrice « fonctionnalité × type d'utilisateur », chargée (GET /access) et
 // enregistrée (PUT /access, uniquement les lignes modifiées) côté backend.
-// Les valeurs ci-dessous servent de défaut pour les clés absentes en base.
+// Les clés absentes en base sont refusées (migration requise).
 
 const ACCESS_ROLES: { id: Role; label: string; description: string }[] = [
   {
