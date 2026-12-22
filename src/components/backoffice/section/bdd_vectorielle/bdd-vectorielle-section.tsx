@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import api from "@/api/client"
-import { modelesApi, type ReindexStatus } from "@/api/modeles"
 import { ReindexSection } from "./reindex-section"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -68,7 +67,11 @@ function DocumentChunks({ id }: { id: string }) {
         <p className="text-sm text-destructive">
           Impossible de charger les chunks.
         </p>
-        <Button size="sm" variant="outline" onClick={() => chunks.refetch()}>
+        <Button
+          size="sm"
+          onClick={() => chunks.refetch()}
+          className="cursor-pointer bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed"
+        >
           Réessayer
         </Button>
       </div>
@@ -105,8 +108,8 @@ function DocumentChunks({ id }: { id: string }) {
             </span>
             <Button
               size="sm"
-              variant="ghost"
-              className="h-8 text-muted-foreground hover:text-foreground"
+
+              className="h-8 cursor-pointer bg-primary text-muted-foreground text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-foreground disabled:cursor-not-allowed"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(chunk.document)
@@ -290,6 +293,7 @@ export const BDDVectorielle = () => {
               size="sm"
               disabled={busy || !!indexing || running}
               onClick={() => r.sqlId && void index(r.sqlId)}
+              className="cursor-pointer bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed"
             >
               {indexing === r.sqlId ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -342,7 +346,7 @@ export const BDDVectorielle = () => {
           <form
             id="bdd-vectorielle-search-form"
             role="search"
-            className="flex w-full min-w-0 max-w-xl flex-1 items-center gap-2"
+            className="flex w-full max-w-xl min-w-0 flex-1 items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault()
               setAppliedSearch(searchInput)
@@ -365,16 +369,17 @@ export const BDDVectorielle = () => {
             <Button
               type="submit"
               form="bdd-vectorielle-search-form"
-              variant="outline"
+
+              className="cursor-pointer bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed"
             >
               <Search className="size-4" /> Rechercher
             </Button>
             <Button
-              variant="outline"
               onClick={() => {
                 void catalogue.refetch()
                 void qc.invalidateQueries({ queryKey: ["chroma-autonomous"] })
               }}
+              className="cursor-pointer bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed"
             >
               <RefreshCw
                 className={query.isFetching ? "size-4 animate-spin" : "size-4"}
@@ -382,7 +387,6 @@ export const BDDVectorielle = () => {
               Actualiser
             </Button>
             <Button
-              variant="outline"
               onClick={async () => {
                 try {
                   await api.post("/chroma/adapter-metadonnees")
@@ -393,6 +397,7 @@ export const BDDVectorielle = () => {
                   window.alert(String(e))
                 }
               }}
+              className="cursor-pointer bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed"
             >
               Adapter les anciennes métadonnées
             </Button>
@@ -413,11 +418,12 @@ export const BDDVectorielle = () => {
               peut être confirmé.
               <Button
                 size="sm"
-                variant="outline"
+
                 onClick={() => {
                   void query.refetch()
                   void catalogue.refetch()
                 }}
+                className="cursor-pointer bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed"
               >
                 Réessayer
               </Button>
@@ -456,7 +462,11 @@ export const BDDVectorielle = () => {
                   <Button
                     key={value}
                     size="sm"
-                    variant={filter === value ? "default" : "outline"}
+                    className={
+                      filter === value
+                        ? "cursor-pointer bg-primary text-primary-foreground shadow-sm hover:bg-primary/90"
+                        : "cursor-pointer border border-primary/35 bg-primary/15 text-primary hover:bg-primary/25"
+                    }
                     onClick={() => {
                       setFilter(value)
                       setExpanded(null)

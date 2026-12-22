@@ -96,7 +96,9 @@ export const TitreFormDialog = ({
               {...form.register("numero")}
             />
             {errors.numero && (
-              <p className="text-xs text-destructive">{errors.numero.message}</p>
+              <p className="text-xs text-destructive">
+                {errors.numero.message}
+              </p>
             )}
           </div>
 
@@ -129,8 +131,8 @@ export const TitreFormDialog = ({
         <DialogFooter className="border-t bg-muted/40 px-6 py-4 sm:justify-end">
           <Button
             type="button"
-            variant="outline"
-            className={BTN_OUTLINE}
+
+            className={BTN_PRIMARY}
             onClick={() => onOpenChange(false)}
           >
             Annuler

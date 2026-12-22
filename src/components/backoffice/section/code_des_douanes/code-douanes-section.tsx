@@ -68,7 +68,8 @@ export const CodeDouanesSection = () => {
   const [actionError, setActionError] = useState<string | null>(null)
   const [codeIndexRunning, setCodeIndexRunning] = useState(false)
   const codeIndex = useQuery({
-    queryKey: ["code-douanes-index-status"], queryFn: fetchCodeIndexStatus,
+    queryKey: ["code-douanes-index-status"],
+    queryFn: fetchCodeIndexStatus,
     refetchInterval: 5000,
   })
   async function reindexAllCode() {
@@ -79,10 +80,15 @@ export const CodeDouanesSection = () => {
       setPollUntil(Date.now() + POLL_DURATION_MS)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: CODE_DOUANES_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: ["code-douanes-index-status"] }),
+        queryClient.invalidateQueries({
+          queryKey: ["code-douanes-index-status"],
+        }),
       ])
-    } catch(e) { setActionError(getApiErrorMessage(e)) }
-    finally { setCodeIndexRunning(false) }
+    } catch (e) {
+      setActionError(getApiErrorMessage(e))
+    } finally {
+      setCodeIndexRunning(false)
+    }
   }
 
   const {
@@ -97,13 +103,20 @@ export const CodeDouanesSection = () => {
   })
 
   // Dialogs
-  const [titreDialog, setTitreDialog] = useState<{ open: boolean; titre?: Titre }>({ open: false })
+  const [titreDialog, setTitreDialog] = useState<{
+    open: boolean
+    titre?: Titre
+  }>({ open: false })
   const [chapitreDialog, setChapitreDialog] = useState<{
     open: boolean
     chapitre?: Chapitre
     titreId?: number
   }>({ open: false })
-  const [sectionDialog,setSectionDialog] = useState<{open:boolean;section?:SectionDouane;chapitreId?:number}>({open:false})
+  const [sectionDialog, setSectionDialog] = useState<{
+    open: boolean
+    section?: SectionDouane
+    chapitreId?: number
+  }>({ open: false })
   const [articleDialog, setArticleDialog] = useState<{
     open: boolean
     article?: Article
@@ -139,14 +152,20 @@ export const CodeDouanesSection = () => {
   function saveChapitre(values: ChapitreFormValues) {
     const editing = chapitreDialog.chapitre
     return run(() =>
-      editing ? updateChapitreDouane(editing.id, values) : addChapitreDouane(values)
+      editing
+        ? updateChapitreDouane(editing.id, values)
+        : addChapitreDouane(values)
     )
   }
 
   // ---------- Sections ----------
   function saveSection(values: SectionFormValues) {
     const editing = sectionDialog.section
-    return run(() => editing ? updateSectionDouane(editing.id, values) : addSectionDouane(values))
+    return run(() =>
+      editing
+        ? updateSectionDouane(editing.id, values)
+        : addSectionDouane(values)
+    )
   }
 
   // ---------- Articles ----------
@@ -156,7 +175,9 @@ export const CodeDouanesSection = () => {
   function saveArticle(values: ArticleFormValues) {
     const editing = articleDialog.article
     return run(() =>
-      editing ? updateArticleDouane(editing.id, values) : addArticleDouane(values)
+      editing
+        ? updateArticleDouane(editing.id, values)
+        : addArticleDouane(values)
     )
   }
 
@@ -168,8 +189,10 @@ export const CodeDouanesSection = () => {
     setDeleteTarget(null)
     await run(() => {
       if (target.type === "titre") return deleteTitreDouane(target.titreId)
-      if (target.type === "chapitre") return deleteChapitreDouane(target.chapitreId)
-      if (target.type === "section") return deleteSectionDouane(target.sectionId)
+      if (target.type === "chapitre")
+        return deleteChapitreDouane(target.chapitreId)
+      if (target.type === "section")
+        return deleteSectionDouane(target.sectionId)
       return deleteArticleDouane(target.articleId)
     })
   }
@@ -197,7 +220,8 @@ export const CodeDouanesSection = () => {
                 Code des douanes
               </h1>
               <p className="text-sm text-muted-foreground">
-                Gérez les titres, chapitres, sections facultatives et articles du Code des douanes
+                Gérez les titres, chapitres, sections facultatives et articles
+                du Code des douanes
               </p>
             </div>
           </div>
@@ -206,18 +230,31 @@ export const CodeDouanesSection = () => {
             <div className="flex items-start gap-3">
               <Database className="mt-1 size-5 text-primary" />
               <div className="space-y-1">
-                <p className="text-sm font-semibold">Index vectoriel du Code des douanes</p>
+                <p className="text-sm font-semibold">
+                  Index vectoriel du Code des douanes
+                </p>
                 <p className="text-xs text-muted-foreground">
                   {codeIndex.data?.exists
                     ? `${codeIndex.data.collection} · ${codeIndex.data.chunks} chunks · ${codeIndex.data.articles} articles SQL`
                     : "Collection absente : la réindexation créera la collection du Code."}
                 </p>
-                <p className="text-xs text-muted-foreground">Découpage par article, avec subdivision des articles longs. Indépendant des textes Lexical.</p>
+                <p className="text-xs text-muted-foreground">
+                  Découpage par article, avec subdivision des articles longs.
+                  Indépendant des textes Lexical.
+                </p>
               </div>
             </div>
-            <Button disabled={codeIndexRunning} onClick={reindexAllCode}>
-              <RefreshCw className={`size-4 ${codeIndexRunning ? "animate-spin" : ""}`} />
-              {codeIndexRunning ? "Planification…" : "Réindexer les articles du Code"}
+            <Button
+              disabled={codeIndexRunning}
+              onClick={reindexAllCode}
+              className="cursor-pointer bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 disabled:cursor-not-allowed"
+            >
+              <RefreshCw
+                className={`size-4 ${codeIndexRunning ? "animate-spin" : ""}`}
+              />
+              {codeIndexRunning
+                ? "Planification…"
+                : "Réindexer les articles du Code"}
             </Button>
           </div>
 
@@ -235,29 +272,55 @@ export const CodeDouanesSection = () => {
               Chargement du Code des douanes…
             </p>
           ) : isError ? (
-            <p role="alert" className="py-16 text-center text-sm text-destructive">
-              Impossible de charger le Code des douanes : {getApiErrorMessage(loadError)}
+            <p
+              role="alert"
+              className="py-16 text-center text-sm text-destructive"
+            >
+              Impossible de charger le Code des douanes :{" "}
+              {getApiErrorMessage(loadError)}
             </p>
           ) : (
             <CodeDouanesListCard
               titres={titres}
               onAddTitre={() => setTitreDialog({ open: true })}
               onEditTitre={(t) => setTitreDialog({ open: true, titre: t })}
-              onDeleteTitre={(t) => setDeleteTarget({ type: "titre", titreId: t.id })}
-              onAddChapitre={(titreId) => setChapitreDialog({ open: true, titreId })}
+              onDeleteTitre={(t) =>
+                setDeleteTarget({ type: "titre", titreId: t.id })
+              }
+              onAddChapitre={(titreId) =>
+                setChapitreDialog({ open: true, titreId })
+              }
               onEditChapitre={(c, titreId) =>
                 setChapitreDialog({ open: true, chapitre: c, titreId })
               }
-              onDeleteChapitre={(c) => setDeleteTarget({ type: "chapitre", chapitreId: c.id })}
-              onAddSection={(chapitreId) => setSectionDialog({open:true,chapitreId})}
-              onEditSection={(section) => setSectionDialog({open:true, section, chapitreId:section.chapitre_id})}
-              onDeleteSection={(section) => setDeleteTarget({type:"section",sectionId:section.id})}
-              onAddArticle={(chapitreId, sectionId) => setArticleDialog({ open: true, chapitreId, sectionId })}
+              onDeleteChapitre={(c) =>
+                setDeleteTarget({ type: "chapitre", chapitreId: c.id })
+              }
+              onAddSection={(chapitreId) =>
+                setSectionDialog({ open: true, chapitreId })
+              }
+              onEditSection={(section) =>
+                setSectionDialog({
+                  open: true,
+                  section,
+                  chapitreId: section.chapitre_id,
+                })
+              }
+              onDeleteSection={(section) =>
+                setDeleteTarget({ type: "section", sectionId: section.id })
+              }
+              onAddArticle={(chapitreId, sectionId) =>
+                setArticleDialog({ open: true, chapitreId, sectionId })
+              }
               onEditArticle={(a, chapitreId) =>
                 setArticleDialog({ open: true, article: a, chapitreId })
               }
               onDeleteArticle={(a, chapitreId) =>
-                setDeleteTarget({ type: "article", chapitreId, articleId: a.id })
+                setDeleteTarget({
+                  type: "article",
+                  chapitreId,
+                  articleId: a.id,
+                })
               }
             />
           )}
@@ -282,7 +345,7 @@ export const CodeDouanesSection = () => {
 
       <SectionFormDialog
         open={sectionDialog.open}
-        onOpenChange={(open)=>setSectionDialog(s=>({...s,open}))}
+        onOpenChange={(open) => setSectionDialog((s) => ({ ...s, open }))}
         titres={titres}
         section={sectionDialog.section}
         chapitreId={sectionDialog.chapitreId}
@@ -299,7 +362,10 @@ export const CodeDouanesSection = () => {
         onSubmit={saveArticle}
       />
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Confirmer la suppression</AlertDialogTitle>
@@ -308,8 +374,13 @@ export const CodeDouanesSection = () => {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className={BTN_OUTLINE}>Annuler</AlertDialogCancel>
-            <AlertDialogAction className={BTN_DESTRUCTIVE} onClick={confirmDelete}>
+            <AlertDialogCancel className={BTN_OUTLINE}>
+              Annuler
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className={BTN_DESTRUCTIVE}
+              onClick={confirmDelete}
+            >
               Supprimer
             </AlertDialogAction>
           </AlertDialogFooter>

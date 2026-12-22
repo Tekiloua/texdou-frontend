@@ -182,8 +182,8 @@ export const ChapitreFormDialog = ({
         <DialogFooter className="border-t border-primary/15 bg-primary/[0.06] px-7 py-4 sm:justify-end">
           <Button
             type="button"
-            variant="outline"
-            className={BTN_OUTLINE}
+
+            className={BTN_PRIMARY}
             onClick={() => onOpenChange(false)}
           >
             Annuler

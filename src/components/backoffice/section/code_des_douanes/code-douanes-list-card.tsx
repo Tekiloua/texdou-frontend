@@ -16,7 +16,12 @@ import {
   SearchX,
   Trash2,
 } from "lucide-react"
-import type { Article, Chapitre, SectionDouane, Titre } from "./types/code-douane-types"
+import type {
+  Article,
+  Chapitre,
+  SectionDouane,
+  Titre,
+} from "./types/code-douane-types"
 import { BTN_OUTLINE, BTN_PRIMARY, INPUT } from "./form-styles"
 import { ArticleIndexDialog } from "./article-index-dialog"
 
@@ -36,7 +41,8 @@ interface Props {
   onDeleteArticle: (a: Article, chapitreId: number) => void
 }
 
-const ICON_BTN = "size-8 text-muted-foreground hover:text-foreground"
+const ICON_BTN =
+  "size-8 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer shadow-sm"
 const ICON_BTN_DANGER =
   "size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
 
@@ -55,13 +61,19 @@ function filterTitres(titres: Titre[], query: string): Titre[] {
       if (has(t.titre, t.numero)) return t
       const chapitres = t.chapitres.flatMap((c) => {
         if (has(c.titre, c.numero)) return [c]
-        const articles = c.articles.filter(a=>has(a.titre,a.numero,a.contenu))
-        const sections = c.sections.flatMap(sec => {
-          if (has(sec.titre,sec.numero)) return [sec]
-          const matches=sec.articles.filter(a=>has(a.titre,a.numero,a.contenu))
-          return matches.length ? [{...sec,articles:matches}]:[]
+        const articles = c.articles.filter((a) =>
+          has(a.titre, a.numero, a.contenu)
+        )
+        const sections = c.sections.flatMap((sec) => {
+          if (has(sec.titre, sec.numero)) return [sec]
+          const matches = sec.articles.filter((a) =>
+            has(a.titre, a.numero, a.contenu)
+          )
+          return matches.length ? [{ ...sec, articles: matches }] : []
         })
-        return articles.length || sections.length ? [{...c,articles,sections}] : []
+        return articles.length || sections.length
+          ? [{ ...c, articles, sections }]
+          : []
       })
       return { ...t, chapitres }
     })
@@ -124,7 +136,11 @@ export const CodeDouanesListCard = ({
       q
         ? new Set(
             filterTitres(titres, q).flatMap((t) =>
-              t.chapitres.flatMap((c) => [...c.articles, ...c.sections.flatMap(s=>s.articles)].map((a) => `a-${a.id}`))
+              t.chapitres.flatMap((c) =>
+                [...c.articles, ...c.sections.flatMap((s) => s.articles)].map(
+                  (a) => `a-${a.id}`
+                )
+              )
             )
           )
         : new Set()
@@ -170,19 +186,13 @@ export const CodeDouanesListCard = ({
           </Button>
         </form>
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            className={BTN_OUTLINE}
-            onClick={() => onAddArticle()}
-          >
+          <Button className={BTN_PRIMARY} onClick={() => onAddArticle()}>
             <Plus /> Article
           </Button>
-          <Button variant="outline" className={BTN_OUTLINE} onClick={() => onAddSection()}><Plus /> Section</Button>
-          <Button
-            variant="outline"
-            className={BTN_OUTLINE}
-            onClick={() => onAddChapitre()}
-          >
+          <Button className={BTN_PRIMARY} onClick={() => onAddSection()}>
+            <Plus /> Section
+          </Button>
+          <Button className={BTN_PRIMARY} onClick={() => onAddChapitre()}>
             <Plus /> Chapitre
           </Button>
           <Button className={BTN_PRIMARY} onClick={onAddTitre}>
@@ -205,7 +215,7 @@ export const CodeDouanesListCard = ({
                 <button
                   type="button"
                   onClick={() => toggle(tKey)}
-                  className="flex justify-between items-center gap-3 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  className="flex items-center justify-between gap-3 rounded-md py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                   aria-expanded={tOpen}
                 >
                   {tOpen ? (
@@ -226,7 +236,6 @@ export const CodeDouanesListCard = ({
                   </Badge>
                 </button>
                 <Button
-                  variant="ghost"
                   size="icon"
                   className={ICON_BTN}
                   title="Ajouter un chapitre"
@@ -236,7 +245,6 @@ export const CodeDouanesListCard = ({
                   <Plus />
                 </Button>
                 <Button
-                  variant="ghost"
                   size="icon"
                   className={ICON_BTN}
                   title="Modifier le titre"
@@ -269,7 +277,10 @@ export const CodeDouanesListCard = ({
                   {t.chapitres.map((c) => {
                     const cKey = `c-${c.id}`
                     const cOpen = !collapsed.has(cKey)
-                    const renderArticles = (articles: Article[], section?: SectionDouane) => (
+                    const renderArticles = (
+                      articles: Article[],
+                      section?: SectionDouane
+                    ) => (
                       <>
                         {articles.map((a) => {
                           const aKey = `a-${a.id}`
@@ -312,7 +323,6 @@ export const CodeDouanesListCard = ({
                                   </Badge>
                                 )}
                                 <Button
-                                  variant="ghost"
                                   size="icon"
                                   className={ICON_BTN}
                                   title="Indexer l'article"
@@ -330,7 +340,6 @@ export const CodeDouanesListCard = ({
                                   <Database />
                                 </Button>
                                 <Button
-                                  variant="ghost"
                                   size="icon"
                                   className={ICON_BTN}
                                   title="Modifier l'article"
@@ -386,12 +395,26 @@ export const CodeDouanesListCard = ({
                               {c.titre}
                             </span>
                             <Badge variant="secondary" className="ml-1">
-                              {plural(c.articles.length + c.sections.reduce((n,s)=>n+s.articles.length,0), "article")}
+                              {plural(
+                                c.articles.length +
+                                  c.sections.reduce(
+                                    (n, s) => n + s.articles.length,
+                                    0
+                                  ),
+                                "article"
+                              )}
                             </Badge>
                           </button>
-                          <Button variant="ghost" size="icon" className={ICON_BTN} title="Ajouter une section" aria-label="Ajouter une section" onClick={() => onAddSection(c.id)}><Plus /></Button>
                           <Button
-                            variant="ghost"
+                            size="icon"
+                            className={ICON_BTN}
+                            title="Ajouter une section"
+                            aria-label="Ajouter une section"
+                            onClick={() => onAddSection(c.id)}
+                          >
+                            <Plus />
+                          </Button>
+                          <Button
                             size="icon"
                             className={ICON_BTN}
                             title="Ajouter un article"
@@ -401,7 +424,6 @@ export const CodeDouanesListCard = ({
                             <Plus />
                           </Button>
                           <Button
-                            variant="ghost"
                             size="icon"
                             className={ICON_BTN}
                             title="Modifier le chapitre"
@@ -431,29 +453,87 @@ export const CodeDouanesListCard = ({
                               </p>
                             )}
                             {renderArticles(c.articles)}
-                            {c.sections.map(sec=>{
-                              const secKey=`s-${sec.id}`
-                              const secOpen=!collapsed.has(secKey)
-                              return <div key={sec.id} className="ml-5 border-l-2 border-primary/25">
-                                <div className="flex items-center gap-1 bg-primary/5 px-3 py-2">
-                                  <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={()=>toggle(secKey)} aria-expanded={secOpen}>
-                                    {secOpen?<ChevronDown className="size-4"/>:<ChevronRight className="size-4"/>}
-                                    <BookOpen className="size-4 text-primary"/>
-                                    <span className="truncate text-sm font-medium">SECTION {sec.numero} : {sec.titre}</span>
-                                    <Badge variant="outline">{plural(sec.articles.length,"article")}</Badge>
-                                  </button>
-                                  <Button variant="ghost" size="icon" className={ICON_BTN} title="Ajouter un article dans la section" aria-label="Ajouter un article dans la section" onClick={()=>onAddArticle(c.id,sec.id)}><Plus/></Button>
-                                  <Button variant="ghost" size="icon" className={ICON_BTN} title="Modifier la section" aria-label="Modifier la section" onClick={()=>onEditSection(sec)}><Pencil/></Button>
-                                  <Button variant="ghost" size="icon" className={ICON_BTN_DANGER} title="Supprimer la section" aria-label="Supprimer la section" onClick={()=>onDeleteSection(sec)}><Trash2/></Button>
+                            {c.sections.map((sec) => {
+                              const secKey = `s-${sec.id}`
+                              const secOpen = !collapsed.has(secKey)
+                              return (
+                                <div
+                                  key={sec.id}
+                                  className="ml-5 border-l-2 border-primary/25"
+                                >
+                                  <div className="flex items-center gap-1 bg-primary/5 px-3 py-2">
+                                    <button
+                                      type="button"
+                                      className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                      onClick={() => toggle(secKey)}
+                                      aria-expanded={secOpen}
+                                    >
+                                      {secOpen ? (
+                                        <ChevronDown className="size-4" />
+                                      ) : (
+                                        <ChevronRight className="size-4" />
+                                      )}
+                                      <BookOpen className="size-4 text-primary" />
+                                      <span className="truncate text-sm font-medium">
+                                        SECTION {sec.numero} : {sec.titre}
+                                      </span>
+                                      <Badge variant="outline">
+                                        {plural(sec.articles.length, "article")}
+                                      </Badge>
+                                    </button>
+                                    <Button
+                                      size="icon"
+                                      className={ICON_BTN}
+                                      title="Ajouter un article dans la section"
+                                      aria-label="Ajouter un article dans la section"
+                                      onClick={() => onAddArticle(c.id, sec.id)}
+                                    >
+                                      <Plus />
+                                    </Button>
+                                    <Button
+                                      size="icon"
+                                      className={ICON_BTN}
+                                      title="Modifier la section"
+                                      aria-label="Modifier la section"
+                                      onClick={() => onEditSection(sec)}
+                                    >
+                                      <Pencil />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className={ICON_BTN_DANGER}
+                                      title="Supprimer la section"
+                                      aria-label="Supprimer la section"
+                                      onClick={() => onDeleteSection(sec)}
+                                    >
+                                      <Trash2 />
+                                    </Button>
+                                  </div>
+                                  {secOpen && (
+                                    <div className="pl-3">
+                                      {sec.description && (
+                                        <p className="px-3 py-2 text-xs text-muted-foreground">
+                                          {sec.description}
+                                        </p>
+                                      )}
+                                      {renderArticles(sec.articles, sec)}
+                                      {sec.articles.length === 0 && (
+                                        <p className="p-3 text-xs text-muted-foreground">
+                                          Aucun article dans cette section.
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
                                 </div>
-                                {secOpen && <div className="pl-3">{sec.description && <p className="px-3 py-2 text-xs text-muted-foreground">{sec.description}</p>}{renderArticles(sec.articles, sec)}{sec.articles.length===0 && <p className="p-3 text-xs text-muted-foreground">Aucun article dans cette section.</p>}</div>}
-                              </div>
+                              )
                             })}
-                            {c.articles.length === 0 && c.sections.length === 0 && (
-                              <p className="px-4 py-5 text-center text-sm text-muted-foreground">
-                                Aucun article dans ce chapitre.
-                              </p>
-                            )}
+                            {c.articles.length === 0 &&
+                              c.sections.length === 0 && (
+                                <p className="px-4 py-5 text-center text-sm text-muted-foreground">
+                                  Aucun article dans ce chapitre.
+                                </p>
+                              )}
                           </div>
                         )}
                       </div>
