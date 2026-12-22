@@ -1808,6 +1808,7 @@ function QuotaSettingsCard() {
               <AlertDialogCancel>Annuler</AlertDialogCancel>
               <AlertDialogAction
                 disabled={reset.isPending}
+                className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed"
                 onClick={(e) => {
                   e.preventDefault()
                   if (pendingReset) reset.mutate(pendingReset)
