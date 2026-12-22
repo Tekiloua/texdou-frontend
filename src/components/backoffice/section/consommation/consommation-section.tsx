@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { fetchConsommations, fetchUsers, type Consommation } from "@/api/api"
+import { useAuthStore } from "@/store/useAuthStore"
 import { BTN_OUTLINE, BTN_PRIMARY, INPUT } from "./form-styles"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -241,9 +242,7 @@ function ShareBar({ pct, barClass }: { pct: number; barClass: string }) {
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="text-xs text-muted-foreground tabular-nums">
-        {pct}%
-      </span>
+      <span className="text-xs text-muted-foreground tabular-nums">{pct}%</span>
     </div>
   )
 }
@@ -383,64 +382,64 @@ function UserFilter({
       {open &&
         pos &&
         createPortal(
-        <div
-          ref={panelRef}
-          style={{ left: pos.left, top: pos.top, bottom: pos.bottom }}
-          className="fixed z-50 w-72 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md"
-        >
-          <div className="flex items-center gap-2 border-b px-3">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
-            <input
-              ref={inputRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher par nom ou matricule…"
-              className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            />
-          </div>
+          <div
+            ref={panelRef}
+            style={{ left: pos.left, top: pos.top, bottom: pos.bottom }}
+            className="fixed z-50 w-72 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md"
+          >
+            <div className="flex items-center gap-2 border-b px-3">
+              <Search className="size-4 shrink-0 text-muted-foreground" />
+              <input
+                ref={inputRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Rechercher par nom ou matricule…"
+                className="h-9 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              />
+            </div>
 
-          <div role="listbox" className="max-h-72 overflow-y-auto">
-            {!q && (
-              <button
-                type="button"
-                role="option"
-                aria-selected={value === ""}
-                className={itemClass}
-                onClick={() => choose("")}
-              >
-                <span className="flex-1 truncate">Tous les utilisateurs</span>
-                {value === "" && <Check className="size-4 shrink-0" />}
-              </button>
-            )}
+            <div role="listbox" className="max-h-72 overflow-y-auto">
+              {!q && (
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={value === ""}
+                  className={itemClass}
+                  onClick={() => choose("")}
+                >
+                  <span className="flex-1 truncate">Tous les utilisateurs</span>
+                  {value === "" && <Check className="size-4 shrink-0" />}
+                </button>
+              )}
 
-            {filtered.map((o) => (
-              <button
-                key={o.numero}
-                type="button"
-                role="option"
-                aria-selected={value === o.numero}
-                className={itemClass}
-                onClick={() => choose(o.numero)}
-              >
-                <span className="flex-1 truncate">{getLabel(o.numero)}</span>
-                {showTokens && (
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {formatCompact(o.tokens)}
-                  </span>
-                )}
-                {value === o.numero && <Check className="size-4 shrink-0" />}
-              </button>
-            ))}
+              {filtered.map((o) => (
+                <button
+                  key={o.numero}
+                  type="button"
+                  role="option"
+                  aria-selected={value === o.numero}
+                  className={itemClass}
+                  onClick={() => choose(o.numero)}
+                >
+                  <span className="flex-1 truncate">{getLabel(o.numero)}</span>
+                  {showTokens && (
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {formatCompact(o.tokens)}
+                    </span>
+                  )}
+                  {value === o.numero && <Check className="size-4 shrink-0" />}
+                </button>
+              ))}
 
-            {filtered.length === 0 && (
-              <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                Aucun utilisateur trouvé
-              </p>
-            )}
-          </div>
-        </div>,
-        document.body
-      )}
+              {filtered.length === 0 && (
+                <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                  Aucun utilisateur trouvé
+                </p>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }
@@ -448,6 +447,7 @@ function UserFilter({
 // ─── Composant principal ──────────────────────────────────────────────────────
 
 export const ConsommationSection = () => {
+  const isExpertV2 = useAuthStore((state) => state.user?.role === "expert_v2")
   const [dateDebut, setDateDebut] = useState("")
   const [dateFin, setDateFin] = useState("")
   const [activePreset, setActivePreset] = useState<PresetKey>("all")
@@ -466,7 +466,11 @@ export const ConsommationSection = () => {
   } = useQuery({
     queryKey: ["consommations", dateDebut, dateFin, onlyMine],
     queryFn: () =>
-      fetchConsommations(dateDebut || undefined, dateFin || undefined, onlyMine),
+      fetchConsommations(
+        dateDebut || undefined,
+        dateFin || undefined,
+        onlyMine
+      ),
     enabled: !dateError,
   })
 
@@ -482,10 +486,11 @@ export const ConsommationSection = () => {
   const nameByNumero = useMemo(() => {
     const map = new Map<string, string>()
     for (const u of users) {
+      if (!isExpertV2 && u.role === "expert_v2") continue
       if (u.username?.trim()) map.set(u.numero, u.username.trim())
     }
     return map
-  }, [users])
+  }, [users, isExpertV2])
 
   // "Nom - Matricule" si le nom est connu, sinon "Matricule".
   const userLabel = (numero: string) => {
@@ -507,16 +512,29 @@ export const ConsommationSection = () => {
     for (const c of dateFiltered) {
       totals.set(c.numero, (totals.get(c.numero) ?? 0) + c.input + c.output)
     }
+    // Masquer Expert V2 également du sélecteur, même à zéro token.
+    // Le backend est l'autorité sur les données, ce filtrage est purement UI.
+    const hiddenNumeros = new Set(
+      isExpertV2
+        ? []
+        : users.filter((u) => u.role === "expert_v2").map((u) => u.numero)
+    )
+    for (const numero of hiddenNumeros) totals.delete(numero)
     // On ajoute les utilisateurs connus (même sans appel sur la période) pour
     // pouvoir aussi les choisir depuis la vue « Mes consommations ».
     for (const numero of nameByNumero.keys()) {
       if (!totals.has(numero)) totals.set(numero, 0)
     }
-    if (selectedUser && !totals.has(selectedUser)) totals.set(selectedUser, 0)
+    if (
+      selectedUser &&
+      !hiddenNumeros.has(selectedUser) &&
+      !totals.has(selectedUser)
+    )
+      totals.set(selectedUser, 0)
     return Array.from(totals.entries())
       .map(([numero, tokens]) => ({ numero, tokens }))
       .sort((a, b) => b.tokens - a.tokens || a.numero.localeCompare(b.numero))
-  }, [dateFiltered, selectedUser, nameByNumero])
+  }, [dateFiltered, selectedUser, nameByNumero, users, isExpertV2])
 
   const data = useMemo(
     () =>
@@ -576,8 +594,7 @@ export const ConsommationSection = () => {
     { key: "all", label: "Tout" },
   ]
 
-  const toggleClass = (active: boolean) =>
-    active ? BTN_PRIMARY : BTN_OUTLINE
+  const toggleClass = (active: boolean) => (active ? BTN_PRIMARY : BTN_OUTLINE)
 
   return (
     <div className="flex h-full flex-col gap-6 overflow-y-auto bg-background p-6 sm:p-8">
@@ -718,9 +735,7 @@ export const ConsommationSection = () => {
           role="alert"
           className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
-          {error instanceof Error
-            ? error.message
-            : "Erreur lors du chargement"}
+          {error instanceof Error ? error.message : "Erreur lors du chargement"}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

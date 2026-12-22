@@ -46,16 +46,22 @@ export function AnalysisConsole({ analyses }: AnalysisConsoleProps) {
             {entry.status === "processing" && (
               <Loader2 className="h-3 w-3 shrink-0 animate-spin text-primary" />
             )}
-            {entry.status === "done" && (
-              <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            )}
+            {entry.status === "done" &&
+              (entry.pages.some((p) => p.vlm_error) ? (
+                <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
+              ) : (
+                <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              ))}
             {entry.status === "error" && (
               <AlertTriangle className="h-3 w-3 shrink-0 text-destructive" />
             )}
             <span className="truncate text-foreground">
-              <span className="text-muted-foreground">$</span> traitement « {entry.filename} »
-              {entry.status === "queued" && " — en attente…"}
-              {entry.status === "done" && " — terminé"}
+              <span className="text-muted-foreground">$</span> traitement «{" "}
+              {entry.filename} »{entry.status === "queued" && " — en attente…"}
+              {entry.status === "done" &&
+                (entry.pages.some((p) => p.vlm_error)
+                  ? " — qualité terminée, extraction VLM en échec"
+                  : " — terminé")}
               {entry.status === "error" && ` — erreur : ${entry.error}`}
             </span>
           </div>
@@ -67,13 +73,15 @@ export function AnalysisConsole({ analyses }: AnalysisConsoleProps) {
                 "rounded pl-4 transition-colors duration-200",
                 p.status === "processing"
                   ? "animate-pulse text-primary"
-                  : "text-emerald-700 dark:text-emerald-400",
+                  : p.vlm_error
+                    ? "text-amber-700 dark:text-amber-400"
+                    : "text-emerald-700 dark:text-emerald-400",
               ].join(" ")}
             >
               &gt; page {p.page}/{p.totalPages}{" "}
               {p.status === "processing"
                 ? "en cours…"
-                : `terminée — score ${Math.round(p.score ?? 0)}/100`}
+                : `terminée — score ${Math.round(p.score ?? 0)}/100${p.vlm_error ? ` — ${p.vlm_error}` : !p.text?.trim() ? " — aucun texte extrait" : " — texte VLM disponible"}`}
             </div>
           ))}
         </div>

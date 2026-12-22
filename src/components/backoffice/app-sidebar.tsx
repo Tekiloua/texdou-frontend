@@ -36,7 +36,7 @@ const EXPERT_ONLY: Role[] = ["expert"]
 const data = {
   navMain: [
     {
-      title: "Apercu",
+      title: "Recherche",
       url: "/douane/backoffice/apercu",
       accessKey: "page:apercu",
       icon: <Eye />,

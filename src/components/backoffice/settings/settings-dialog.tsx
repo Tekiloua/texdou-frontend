@@ -86,15 +86,18 @@ import {
   fetchDocuments,
   fetchOrphanDocuments,
   deleteOrphanDocument,
-  fetchAllRagStatus,
-  includeDocumentInRag,
   fetchAccess,
   updateAccessRequest,
   type DocumentType,
 } from "@/api/api"
 import { useAccess, ACCESS_QUERY_KEY } from "@/hooks/use-access"
 import { modelesApi, type ModelUsage, type ModeleChange } from "@/api/modeles"
-import { llmQuotaApi } from "@/api/llm-quota"
+import {
+  aiQuotaApi,
+  type AiCycle,
+  type AiScope,
+  type AiKind,
+} from "@/api/llm-quota"
 import {
   promptsApi,
   type PromptEntry,
@@ -175,10 +178,10 @@ const SETTINGS_SECTIONS: {
   },
   {
     id: "quota",
-    label: "Seuil de régression LLM",
-    title: "Seuil de régression LLM",
+    label: "Seuils de régression IA",
+    title: "Seuils de régression IA",
     description:
-      "Configuration du seuil de consommation et réinitialisation des compteurs LLM.",
+      "Gestion des cycles LLM et VLM et des compteurs par utilisateur.",
     roles: ["expert"],
     icon: <ArrowCounterClockwiseIcon className="size-4" />,
   },
@@ -220,7 +223,10 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
           ≥ md : sidebar à gauche, contenu à droite. */}
       <DialogContent
         showCloseButton={false}
-        className="flex h-[90dvh] max-h-[720px] w-[calc(100%-1rem)] max-w-6xl flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl md:h-[640px] md:flex-row"
+        className={cn(
+          "flex h-[90dvh] max-h-[720px] w-[calc(100%-1rem)] max-w-6xl flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl md:h-[640px] md:flex-row",
+          `[&_[data-slot=input]]:min-h-9 [&_[data-slot=input]]:border-2 [&_[data-slot=input]]:border-foreground/35 [&_[data-slot=input]]:bg-card [&_[data-slot=input]]:text-foreground [&_[data-slot=input]]:shadow-sm [&_[data-slot=input]]:transition-colors [&_[data-slot=input]]:focus-visible:border-primary [&_[data-slot=input]]:focus-visible:ring-2 [&_[data-slot=input]]:focus-visible:ring-primary/25 [&_[data-slot=input]]:disabled:cursor-not-allowed [&_[data-slot=input]]:disabled:opacity-65 [&_[data-slot=select-trigger]]:min-h-9 [&_[data-slot=select-trigger]]:border-2 [&_[data-slot=select-trigger]]:border-foreground/35 [&_[data-slot=select-trigger]]:bg-card [&_[data-slot=select-trigger]]:text-foreground [&_[data-slot=select-trigger]]:shadow-sm [&_[data-slot=select-trigger]]:transition-colors [&_[data-slot=select-trigger]]:focus-visible:border-primary [&_[data-slot=select-trigger]]:focus-visible:ring-2 [&_[data-slot=select-trigger]]:focus-visible:ring-primary/25 [&_[data-slot=select-trigger]]:disabled:cursor-not-allowed [&_[data-slot=select-trigger]]:disabled:opacity-65 [&_[data-slot=select-trigger]:not(:disabled)]:cursor-pointer [&_[data-slot=textarea]]:min-h-9 [&_[data-slot=textarea]]:border-2 [&_[data-slot=textarea]]:border-foreground/35 [&_[data-slot=textarea]]:bg-card [&_[data-slot=textarea]]:text-foreground [&_[data-slot=textarea]]:shadow-sm [&_[data-slot=textarea]]:transition-colors [&_[data-slot=textarea]]:focus-visible:border-primary [&_[data-slot=textarea]]:focus-visible:ring-2 [&_[data-slot=textarea]]:focus-visible:ring-primary/25 [&_[data-slot=textarea]]:disabled:cursor-not-allowed [&_[data-slot=textarea]]:disabled:opacity-65`
+        )}
       >
         <DialogTitle className="sr-only">Paramètres</DialogTitle>
         <DialogDescription className="sr-only">
@@ -1088,7 +1094,7 @@ function PromptEditor({ entry }: { entry: PromptEntry }) {
               type="button"
               size="sm"
               variant="default"
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed"
               onClick={handleSave}
               disabled={
                 !canSave || saveMutation.isPending || restoreMutation.isPending
@@ -1153,51 +1159,105 @@ function explainPromptError(error: unknown): string {
 function LlmProviderCard() {
   const { canAccess } = useAccess()
   const client = useQueryClient()
+  const canRead = canAccess("settings:env", ["expert"])
   const {
-    data: stored,
+    data: stored = [],
     isLoading,
     isError,
   } = useQuery({
     queryKey: ["modeles"],
     queryFn: modelesApi.list,
-    enabled: canAccess("settings:env", ["expert"]),
+    enabled: canRead,
   })
+  const { data: activeStatuses = [] } = useQuery({
+    queryKey: ["active-model-status"],
+    queryFn: modelesApi.activeStatuses,
+    enabled: canRead,
+    refetchInterval: 10000,
+  })
+  const statusQuery = useQuery({
+    queryKey: ["openrouter-key-status"],
+    queryFn: modelesApi.openrouterStatus,
+    enabled: canRead,
+  })
+  const [openrouterDraft, setOpenrouterDraft] = React.useState("")
+  const [showKey, setShowKey] = React.useState(false)
   const [drafts, setDrafts] = React.useState<
     Partial<Record<ModelUsage, Partial<ModeleChange>>>
   >({})
+  const [tabs, setTabs] = React.useState<{ llm: string; vlm: string }>({
+    llm: "chat",
+    vlm: "vision",
+  })
   const [confirmEmbedding, setConfirmEmbedding] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
-  const [success, setSuccess] = React.useState<string | null>(null)
-  const labels: Record<ModelUsage, string> = {
-    chat: "LLM — chatbot",
-    regression: "LLM — régression (quota dépassé)",
-    embedding: "Embeddings — indexation / recherche",
-    chunking: "LLM — chunking",
-    vision: "VLM — extraction",
-  }
+  const [feedback, setFeedback] = React.useState<string | null>(null)
+  const [testMessage, setTestMessage] = React.useState<Record<string, string>>(
+    {}
+  )
   const changes = React.useMemo(() => {
     const result: Partial<Record<ModelUsage, ModeleChange>> = {}
-    for (const row of stored ?? []) {
-      const values = drafts[row.usage]
-      const provider = values?.provider ?? row.provider
-      const model_id = (values?.model_id ?? row.model_id).trim()
-      const api_url = (values?.api_url ?? row.api_url).trim()
-      if (
-        model_id !== row.model_id ||
-        api_url !== row.api_url ||
-        provider !== row.provider
-      ) {
-        result[row.usage] = { provider, model_id, api_url }
+    for (const row of stored) {
+      const item = drafts[row.usage]
+      const cfg = {
+        provider: item?.provider ?? row.provider,
+        model_id: (item?.model_id ?? row.model_id).trim(),
+        api_url: (item?.api_url ?? row.api_url).trim(),
       }
+      if (
+        cfg.provider !== row.provider ||
+        cfg.model_id !== row.model_id ||
+        cfg.api_url !== row.api_url
+      )
+        result[row.usage] = cfg
     }
     return result
   }, [stored, drafts])
-  const [testResult, setTestResult] = React.useState<{
-    usage: ModelUsage
-    key: string
-    message: string
-    ok: boolean
-  } | null>(null)
+  const keySave = useMutation({
+    mutationFn: modelesApi.saveOpenrouterKey,
+    onSuccess: async () => {
+      setOpenrouterDraft("")
+      setShowKey(false)
+      setFeedback("Clé OpenRouter enregistrée et chiffrée.")
+      await client.invalidateQueries({ queryKey: ["openrouter-key-status"] })
+    },
+    onError: (error: unknown) => {
+      const response = (error as { response?: { data?: { detail?: unknown } } })
+        ?.response
+      const detail = response?.data?.detail
+      const message =
+        typeof detail === "string"
+          ? detail
+          : Array.isArray(detail)
+            ? detail
+                .map(
+                  (item: { msg?: string }) =>
+                    item.msg ?? "Validation incorrecte"
+                )
+                .join(" ; ")
+            : "Vérifiez les paramètres de chiffrement du backend et le format de la clé."
+      setFeedback(`Erreur lors de l'enregistrement de la clé : ${message}`)
+    },
+  })
+  const save = useMutation({
+    mutationFn: ({
+      usage,
+      confirmed,
+    }: {
+      usage: ModelUsage
+      confirmed: boolean
+    }) => modelesApi.saveAll({ [usage]: changes[usage] }, confirmed),
+    onSuccess: async (_, vars) => {
+      setFeedback("Modèle enregistré.")
+      setDrafts((p) => {
+        const next = { ...p }
+        delete next[vars.usage]
+        return next
+      })
+      await client.invalidateQueries({ queryKey: ["modeles"] })
+      await client.invalidateQueries({ queryKey: ["rag-reindex-status"] })
+    },
+    onError: () => setFeedback("Impossible d'enregistrer ce modèle."),
+  })
   const test = useMutation({
     mutationFn: ({
       usage,
@@ -1206,81 +1266,59 @@ function LlmProviderCard() {
       usage: ModelUsage
       config: ModeleChange
     }) => modelesApi.test(usage, config),
-    onSuccess: (data, args) =>
-      setTestResult({
-        usage: args.usage,
-        key: JSON.stringify(args.config),
-        ok: true,
-        message: `Test réussi · ${data.elapsed_ms} ms${data.dimensions ? ` · ${data.dimensions} dimensions` : ""}`,
-      }),
-    onError: (e: unknown, args) => {
-      const detail = (e as { response?: { data?: { detail?: unknown } } })
-        ?.response?.data?.detail
-      setTestResult({
-        usage: args.usage,
-        key: JSON.stringify(args.config),
-        ok: false,
-        message:
-          typeof detail === "string"
-            ? detail
-            : "Échec du test : vérifiez le modèle et son URL.",
-      })
-    },
+    onSuccess: (r, args) =>
+      setTestMessage((p) => ({
+        ...p,
+        [args.usage]: `Connexion réussie · ${r.elapsed_ms} ms`,
+      })),
+    onError: (_, args) =>
+      setTestMessage((p) => ({
+        ...p,
+        [args.usage]: "Échec du test de connexion.",
+      })),
   })
-  const changedEmbedding = Boolean(changes.embedding)
-  const dirty = Object.keys(changes).length > 0
-  const valid = Object.values(changes).every((item) => {
-    if (!item || !/^[A-Za-z0-9._:/+-]{3,255}$/.test(item.model_id)) return false
+  const updateField = (
+    usage: ModelUsage,
+    field: keyof ModeleChange,
+    value: string
+  ) => {
+    setDrafts((p) => ({ ...p, [usage]: { ...p[usage], [field]: value } }))
+    setFeedback(null)
+  }
+  const cards: { title: string; usages: ModelUsage[]; tab?: "llm" | "vlm" }[] =
+    [
+      { title: "LLM", usages: ["chat", "regression"], tab: "llm" },
+      { title: "VLM", usages: ["vision", "vision_regression"], tab: "vlm" },
+      { title: "Embedding", usages: ["embedding"] },
+      { title: "Chunking", usages: ["chunking"] },
+    ]
+  const validConfig = (cfg: ModeleChange) => {
+    if (!/^[A-Za-z0-9._:/+-]{3,255}$/.test(cfg.model_id)) return false
     try {
-      const url = new URL(item.api_url)
+      const url = new URL(cfg.api_url)
       return (
         Boolean(url.hostname) &&
         !url.username &&
         !url.password &&
         !url.hash &&
-        (item.provider === "ollama"
-          ? url.protocol === "http:" || url.protocol === "https:"
+        (cfg.provider === "ollama"
+          ? ["http:", "https:"].includes(url.protocol)
           : url.protocol === "https:" && url.hostname === "openrouter.ai")
       )
     } catch {
       return false
     }
-  })
-  const save = useMutation({
-    mutationFn: (confirmed: boolean) => modelesApi.saveAll(changes, confirmed),
-    onSuccess: async () => {
-      setError(null)
-      setSuccess("Configuration des modèles enregistrée.")
-      setDrafts({})
-      await client.invalidateQueries({ queryKey: ["modeles"] })
-      await client.invalidateQueries({ queryKey: ["rag-reindex-status"] })
-    },
-    onError: (e: unknown) =>
-      setError(e instanceof Error ? e.message : "Échec de sauvegarde"),
-  })
-  const setField = (
-    usage: ModelUsage,
-    field: "model_id" | "api_url" | "provider",
-    value: string
-  ) => {
-    setDrafts((prev) => ({
-      ...prev,
-      [usage]: { ...prev[usage], [field]: value },
-    }))
-    setSuccess(null)
-    setError(null)
   }
-  if (!canAccess("settings:env", ["expert"])) return null
+  if (!canRead) return null
   return (
     <Card>
       <CardHeader>
         <CardTitle>Modèles</CardTitle>
         <CardDescription>
-          Modèles et URL d'API enregistrés dans PostgreSQL. Les clés API restent
-          sur le serveur.
+          Configuration des fournisseurs et des modèles IA.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-4">
         {isLoading && (
           <p className="text-sm text-muted-foreground">
             Chargement des modèles…
@@ -1291,68 +1329,132 @@ function LlmProviderCard() {
             Impossible de charger les modèles.
           </p>
         )}
-        {stored?.map((row) => {
-          const providerValue = drafts[row.usage]?.provider ?? row.provider
-          const modelValue = drafts[row.usage]?.model_id ?? row.model_id
-          const urlValue = drafts[row.usage]?.api_url ?? row.api_url
-          const testConfig: ModeleChange = {
-            provider: providerValue,
-            model_id: modelValue.trim(),
-            api_url: urlValue.trim(),
+        <div className="space-y-3 rounded-lg border border-foreground/20 bg-card/60 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="openrouter-secret">Clé API OpenRouter</Label>
+            <Badge variant="outline">
+              {statusQuery.data?.configured ? "Configurée" : "Non configurée"}
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Clé stockée chiffrée dans PostgreSQL. La clé déjà enregistrée n'est
+            pas affichable ; le bouton œil concerne la nouvelle saisie
+            uniquement.
+          </p>
+          <div className="flex items-center gap-2">
+            <Input
+              id="openrouter-secret"
+              type={showKey ? "text" : "password"}
+              value={openrouterDraft}
+              onChange={(e) => setOpenrouterDraft(e.target.value)}
+              autoComplete="new-password"
+              placeholder="Nouvelle clé (laisser vide pour conserver)"
+              className={cn(FIELD_CLASS, "min-w-0 flex-1 font-mono")}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowKey((v) => !v)}
+              aria-label={showKey ? "Masquer la saisie" : "Afficher la saisie"}
+            >
+              {showKey ? "Masquer" : "Afficher"}
+            </Button>
+          </div>
+          <div className="flex justify-end">
+            <Button
+              variant="default"
+              className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed"
+              disabled={
+                openrouterDraft.trim().length === 0 || keySave.isPending
+              }
+              onClick={() => keySave.mutate(openrouterDraft)}
+            >
+              Enregistrer la clé
+            </Button>
+          </div>
+        </div>
+        {cards.map((card) => {
+          const usage = card.tab
+            ? (tabs[card.tab] as ModelUsage)
+            : card.usages[0]
+          const row = stored.find((x) => x.usage === usage)
+          if (!row) return null
+          const p = drafts[usage] || {}
+          const cfg: ModeleChange = {
+            provider: p.provider ?? row.provider,
+            model_id: p.model_id ?? row.model_id,
+            api_url: p.api_url ?? row.api_url,
           }
-          const currentTest =
-            testResult?.usage === row.usage &&
-            testResult.key === JSON.stringify(testConfig)
-              ? testResult
-              : null
-          const fields = [
-            {
-              key: "model_id" as const,
-              label: "Identifiant du modèle",
-              value: modelValue,
-              saved: row.model_id,
-              placeholder: "provider/model-id",
-            },
-            {
-              key: "api_url" as const,
-              label: "URL de l'API",
-              value: urlValue,
-              saved: row.api_url,
-              placeholder: "https://openrouter.ai/api/v1/...",
-            },
-          ]
+          const changed = Boolean(changes[usage])
+          const active = card.tab
+            ? activeStatuses.find(
+                (x) => x.kind === (card.tab === "llm" ? "chat" : "vision")
+              )
+            : undefined
+          const activeUsage = card.tab
+            ? active?.regressed
+              ? card.usages[1]
+              : card.usages[0]
+            : undefined
           return (
-            <div key={row.usage} className="border-t first:border-t-0">
-              <div className="pt-4 pb-1 text-sm font-semibold">
-                {labels[row.usage]}
+            <div className="space-y-3 rounded-lg border p-4" key={card.title}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">{card.title}</h3>
+                {active && (
+                  <Badge
+                    variant={active.regressed ? "destructive" : "secondary"}
+                  >
+                    {active.regressed ? "Régression active" : "Principal actif"}
+                  </Badge>
+                )}
               </div>
-              <div className="grid gap-2 py-4 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-6">
+              {card.tab && (
+                <Tabs
+                  value={usage}
+                  onValueChange={(value) =>
+                    setTabs((p) => ({ ...p, [card.tab!]: value }))
+                  }
+                >
+                  <TabsList className="w-full">
+                    <TabsTrigger value={card.usages[0]} className="flex-1">
+                      Principal
+                    </TabsTrigger>
+                    <TabsTrigger value={card.usages[1]} className="flex-1">
+                      Régression
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              )}
+              {card.tab && (
+                <p className="text-xs text-muted-foreground">
+                  {usage === activeUsage
+                    ? "Configuration actuellement utilisée"
+                    : "Configuration de secours / principale inactive"}
+                </p>
+              )}
+              <div className="space-y-1">
                 <Label>Fournisseur</Label>
                 <Select
-                  value={providerValue}
-                  onValueChange={(value) => {
-                    const provider = value as "openrouter" | "ollama"
-                    setDrafts((prev) => ({
-                      ...prev,
-                      [row.usage]: {
-                        ...prev[row.usage],
+                  value={cfg.provider}
+                  onValueChange={(v) => {
+                    const provider = v as ModeleChange["provider"]
+                    setDrafts((p) => ({
+                      ...p,
+                      [usage]: {
+                        ...p[usage],
                         provider,
                         api_url:
                           provider === "ollama"
-                            ? row.usage === "embedding"
+                            ? usage === "embedding"
                               ? "http://localhost:11434/api/embed"
                               : "http://localhost:11434/api/chat"
-                            : row.usage === "embedding"
+                            : usage === "embedding"
                               ? "https://openrouter.ai/api/v1/embeddings"
                               : "https://openrouter.ai/api/v1/chat/completions",
                       },
                     }))
-                    setSuccess(null)
-                    setError(null)
                   }}
-                  disabled={
-                    !canAccess("settings:env", ["expert"]) || save.isPending
-                  }
                 >
                   <SelectTrigger className={FIELD_CLASS}>
                     <SelectValue />
@@ -1363,192 +1465,90 @@ function LlmProviderCard() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                {fields.map((field) => {
-                  const modified = field.value !== field.saved
-                  const inputId = `stored-${field.key}-${row.usage}`
-                  return (
-                    <div
-                      key={field.key}
-                      className="grid gap-2 py-4 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-6"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Label
-                            htmlFor={inputId}
-                            className="font-mono text-xs break-all"
-                          >
-                            {field.label}
-                          </Label>
-                          {modified && (
-                            <span
-                              className="size-1.5 shrink-0 rounded-full bg-primary"
-                              title="Modifié"
-                            />
-                          )}
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          {field.key === "model_id"
-                            ? "Identifiant du modèle utilisé par ce service."
-                            : "Point de terminaison appelé par le backend."}
-                        </p>
-                      </div>
-                      <div className="min-w-0 space-y-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <Input
-                            id={inputId}
-                            type="text"
-                            value={field.value}
-                            onChange={(e) =>
-                              setField(row.usage, field.key, e.target.value)
-                            }
-                            placeholder={field.placeholder}
-                            autoComplete="off"
-                            spellCheck={false}
-                            disabled={
-                              !canAccess("settings:env", ["expert"]) ||
-                              save.isPending
-                            }
-                            className={cn(
-                              FIELD_CLASS,
-                              "min-w-0 flex-1 font-mono"
-                            )}
-                          />
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            onClick={() =>
-                              setField(row.usage, field.key, field.saved)
-                            }
-                            disabled={save.isPending}
-                            aria-label={`Rétablir ${field.label} — ${labels[row.usage]}`}
-                            title="Rétablir la valeur enregistrée"
-                            className={cn(
-                              "size-8 shrink-0",
-                              OUTLINE_BUTTON_CLASS,
-                              !modified && "invisible"
-                            )}
-                          >
-                            <ArrowCounterClockwiseIcon className="size-4" />
-                          </Button>
-                        </div>
-                        {row.usage === "embedding" &&
-                          field.key === "model_id" &&
-                          changedEmbedding && (
-                            <Alert className="border-amber-500/50">
-                              <WarningCircleIcon />
-                              <AlertTitle>
-                                Attention : changement d'embeddings
-                              </AlertTitle>
-                              <AlertDescription>
-                                Le fournisseur, le modèle ou son URL a changé.
-                                Aucun vecteur ne sera réindexé automatiquement.
-                                La nouvelle configuration sera utilisée
-                                immédiatement pour la recherche et l’indexation.
-                                Les anciens vecteurs peuvent être incompatibles.
-                              </AlertDescription>
-                            </Alert>
-                          )}
-                      </div>
-                    </div>
-                  )
-                })}
-                <div className="flex flex-wrap items-center justify-end gap-2 pb-4">
-                  {currentTest && (
-                    <p
-                      role="status"
-                      className={cn(
-                        "text-xs",
-                        currentTest.ok ? "text-primary" : "text-destructive"
-                      )}
-                    >
-                      {currentTest.message}
-                    </p>
-                  )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={
-                      !canAccess("settings:env", ["expert"]) ||
-                      test.isPending ||
-                      save.isPending ||
-                      !testConfig.model_id ||
-                      !testConfig.api_url
-                    }
-                    onClick={() => {
-                      setTestResult(null)
-                      test.mutate({ usage: row.usage, config: testConfig })
-                    }}
-                  >
-                    {test.isPending && test.variables?.usage === row.usage
-                      ? "Test en cours…"
-                      : "Tester la connexion"}
-                  </Button>
-                </div>
+              <div className="space-y-1">
+                <Label htmlFor={`model-id-${usage}`}>
+                  Identifiant du modèle
+                </Label>
+                <Input
+                  id={`model-id-${usage}`}
+                  value={cfg.model_id}
+                  onChange={(e) =>
+                    updateField(usage, "model_id", e.target.value)
+                  }
+                  className={FIELD_CLASS}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor={`model-url-${usage}`}>URL API</Label>
+                <Input
+                  id={`model-url-${usage}`}
+                  value={cfg.api_url}
+                  onChange={(e) =>
+                    updateField(usage, "api_url", e.target.value)
+                  }
+                  className={FIELD_CLASS}
+                />
+              </div>
+              {usage === "embedding" && changed && (
+                <p className="text-xs text-amber-600">
+                  Attention : changer l'Embedding peut nécessiter une
+                  réindexation ChromaDB.
+                </p>
+              )}
+              {testMessage[usage] && (
+                <p className="text-xs" role="status">
+                  {testMessage[usage]}
+                </p>
+              )}
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={test.isPending || !validConfig(cfg)}
+                  onClick={() => test.mutate({ usage, config: cfg })}
+                >
+                  Tester
+                </Button>
+                <Button
+                  size="sm"
+                  variant="default"
+                  className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed"
+                  disabled={!changed || !validConfig(cfg) || save.isPending}
+                  onClick={() =>
+                    usage === "embedding"
+                      ? setConfirmEmbedding(true)
+                      : save.mutate({ usage, confirmed: false })
+                  }
+                >
+                  <FloppyDiskIcon className="size-4" /> Enregistrer
+                </Button>
               </div>
             </div>
           )
         })}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
+        {feedback && (
+          <p role="status" className="text-sm">
+            {feedback}
           </p>
         )}
-        {success && (
-          <p role="status" className="text-sm text-primary">
-            {success}
-          </p>
-        )}
-        <div className="flex justify-end gap-2 border-t pt-4">
-          <Button
-            variant="outline"
-            disabled={!dirty || save.isPending}
-            onClick={() => {
-              setDrafts({})
-              setError(null)
-              setSuccess(null)
-            }}
-          >
-            Annuler les modifications
-          </Button>
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            className="cursor-pointer border border-solid border-primary bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 disabled:opacity-60"
-            disabled={
-              !canAccess("settings:env", ["expert"]) ||
-              !dirty ||
-              !valid ||
-              save.isPending
-            }
-            onClick={() =>
-              changedEmbedding ? setConfirmEmbedding(true) : save.mutate(false)
-            }
-          >
-            <FloppyDiskIcon className="size-4" />
-            {save.isPending ? "Enregistrement…" : "Enregistrer"}
-          </Button>
-        </div>
         <AlertDialog open={confirmEmbedding} onOpenChange={setConfirmEmbedding}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Confirmer le changement d'embeddings ?
+                Confirmer le changement d'Embedding ?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Le nouveau modèle, fournisseur ou URL sera utilisé
-                immédiatement. Les vecteurs existants restent inchangés : la
-                recherche et l’indexation peuvent échouer ou produire des
-                résultats incorrects. Une réindexation manuelle est recommandée.
+                Les vecteurs existants ne seront pas réindexés automatiquement.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Annuler</AlertDialogCancel>
-              <AlertDialogAction onClick={() => save.mutate(true)}>
-                Confirmer et enregistrer tous les changements
+              <AlertDialogAction
+                onClick={() =>
+                  save.mutate({ usage: "embedding", confirmed: true })
+                }
+              >
+                Confirmer
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -1560,202 +1560,257 @@ function LlmProviderCard() {
 
 function QuotaSettingsCard() {
   const { canAccess } = useAccess()
+  const role = useAuthStore((state) => state.user?.role)
   const client = useQueryClient()
-  const allowedRead = canAccess("settings:quota", ["expert"])
-  const allowedWrite = canAccess("settings:quota", ["expert"])
-  const { data: settings, isError: settingsError } = useQuery({
-    queryKey: ["llm-quota-settings"],
-    queryFn: llmQuotaApi.settings,
-    enabled: allowedRead,
+  const canRead = canAccess("settings:quota", ["expert"])
+  const { data: cycles = [], isError } = useQuery({
+    queryKey: ["ai-cycles"],
+    queryFn: aiQuotaApi.cycles,
+    enabled: canRead,
   })
   const { data: users = [] } = useQuery({
-    queryKey: ["llm-quota-users"],
-    queryFn: llmQuotaApi.users,
-    enabled: allowedRead,
+    queryKey: ["ai-users"],
+    queryFn: aiQuotaApi.users,
+    enabled: canRead,
   })
-  const [thresholdDraft, setThresholdDraft] = React.useState<string | null>(
-    null
-  )
-  const [resetTarget, setResetTarget] = React.useState<number | "all" | null>(
-    null
-  )
-  const [message, setMessage] = React.useState<string | null>(null)
-  const [error, setError] = React.useState<string | null>(null)
-  const value = thresholdDraft ?? String(settings?.threshold_tokens ?? "")
-  const n = Number(value)
-  const valid = Number.isSafeInteger(n) && n > 0 && n <= 2_000_000_000
-  const invalidate = async () => {
-    await Promise.all([
-      client.invalidateQueries({ queryKey: ["llm-quota-settings"] }),
-      client.invalidateQueries({ queryKey: ["llm-quota-users"] }),
+  const [drafts, setDrafts] = React.useState<
+    Record<
+      string,
+      { threshold_tokens: string; reset_period: AiCycle["reset_period"] }
+    >
+  >({})
+  const [feedback, setFeedback] = React.useState<string | null>(null)
+  const [pendingReset, setPendingReset] = React.useState<{
+    scope: AiScope
+    user_id?: number
+  } | null>(null)
+  const refresh = async () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ["ai-cycles"] }),
+      client.invalidateQueries({ queryKey: ["ai-users"] }),
+      client.invalidateQueries({ queryKey: ["active-model-status"] }),
       client.invalidateQueries({ queryKey: ["llm-quota-me"] }),
     ])
-  }
   const save = useMutation({
-    mutationFn: () => llmQuotaApi.updateThreshold(n),
+    mutationFn: aiQuotaApi.save,
     onSuccess: async () => {
-      setThresholdDraft(null)
-      setError(null)
-      setMessage("Seuil enregistré.")
-      await invalidate()
+      setFeedback("Seuil enregistré.")
+      await refresh()
     },
-    onError: () => setError("Impossible d'enregistrer le seuil."),
+    onError: () => setFeedback("Échec de l'enregistrement."),
   })
   const reset = useMutation({
-    mutationFn: (target: number | "all") =>
-      llmQuotaApi.reset(
-        target === "all" ? { all_users: true } : { user_id: target }
-      ),
+    mutationFn: aiQuotaApi.reset,
     onSuccess: async () => {
-      setResetTarget(null)
-      setError(null)
-      setMessage("Compteur réinitialisé.")
-      await invalidate()
+      setPendingReset(null)
+      setFeedback("Compteurs réinitialisés.")
+      await refresh()
     },
-    onError: () => setError("Échec de la réinitialisation."),
+    onError: () => setFeedback("Échec de la réinitialisation."),
   })
-  if (!allowedRead) return null
+  if (!canRead) return null
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Seuil de régression LLM</CardTitle>
+        <CardTitle>Seuil de régression IA (LLM + VLM)</CardTitle>
         <CardDescription>
-          Quota individuel, sans réinitialisation automatique. Dans le chatbot,
-          le quota comptabilise les tokens de génération des réponses.
+          Un seul seuil par périmètre. Lorsque le total des tokens LLM et VLM
+          atteint ce seuil, les deux modèles basculent ensemble sur leurs
+          secours respectifs.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        {settingsError && (
-          <p role="alert" className="text-sm text-destructive">
-            Impossible de charger le seuil.
+        {isError && (
+          <p className="text-sm text-destructive">
+            Impossible de charger les compteurs IA.
           </p>
         )}
-        <div className="grid gap-2 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] md:gap-6">
-          <div>
-            <Label htmlFor="llm-threshold">Seuil N (tokens)</Label>
-            <p className="text-xs text-muted-foreground">
-              Tokens d’entrée et de sortie des réponses du chatbot.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Input
-              id="llm-threshold"
-              type="number"
-              min={1}
-              max={2000000000}
-              step={1}
-              value={value}
-              onChange={(e) => {
-                setThresholdDraft(e.target.value)
-                setMessage(null)
-              }}
-              disabled={!allowedWrite || save.isPending}
-              className={cn(FIELD_CLASS, "max-w-64")}
-            />
-            <Button
-              type="button"
-              variant="default"
-              className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90"
-              disabled={
-                !allowedWrite ||
-                !valid ||
-                n === settings?.threshold_tokens ||
-                save.isPending
-              }
-              onClick={() => save.mutate()}
-            >
-              Enregistrer
-            </Button>
-          </div>
-        </div>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <Label>Consommation par utilisateur</Label>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!allowedWrite || users.length === 0}
-              onClick={() => setResetTarget("all")}
-            >
-              Tout réinitialiser
-            </Button>
-          </div>
-          <div className="max-h-60 divide-y overflow-auto rounded-md border">
-            {users.length === 0 && (
-              <p className="p-3 text-xs text-muted-foreground">
-                Aucun utilisateur disponible.
+        {cycles.map((cycle) => {
+          const key = cycle.scope
+          const draft = drafts[key]
+          const threshold =
+            draft?.threshold_tokens ?? String(cycle.threshold_tokens)
+          const period = draft?.reset_period ?? cycle.reset_period
+          const canModify = cycle.scope !== "expert_v2" || role === "expert_v2"
+          const valid =
+            Number.isSafeInteger(Number(threshold)) &&
+            Number(threshold) > 0 &&
+            Number(threshold) <= 2000000000
+          return (
+            <div key={key} className="space-y-3 rounded-lg border p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium">
+                  {cycle.scope === "expert_v2"
+                    ? "Expert V2"
+                    : "Global (Normal, Admin, Expert)"}
+                </span>
+                <Badge variant={cycle.regressed ? "destructive" : "secondary"}>
+                  {cycle.regressed
+                    ? "LLM + VLM : secours"
+                    : "LLM + VLM : principaux"}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {cycle.tokens_used.toLocaleString("fr-FR")} /{" "}
+                {cycle.threshold_tokens.toLocaleString("fr-FR")} tokens LLM +
+                VLM · Depuis le{" "}
+                {new Date(cycle.period_started_at).toLocaleDateString("fr-FR")}
               </p>
-            )}
-            {users.map((u) => (
+              <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                <div className="space-y-1">
+                  <Label>Seuil commun (tokens)</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={2000000000}
+                    value={threshold}
+                    disabled={!canModify || save.isPending}
+                    onChange={(e) =>
+                      setDrafts((p) => ({
+                        ...p,
+                        [key]: {
+                          threshold_tokens: e.target.value,
+                          reset_period: period,
+                        },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Renouvellement</Label>
+                  <Select
+                    value={period}
+                    disabled={!canModify || save.isPending}
+                    onValueChange={(v) =>
+                      setDrafts((p) => ({
+                        ...p,
+                        [key]: {
+                          threshold_tokens: threshold,
+                          reset_period: v as AiCycle["reset_period"],
+                        },
+                      }))
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="manual">Manuel</SelectItem>
+                      <SelectItem value="daily">Quotidien</SelectItem>
+                      <SelectItem value="weekly">Hebdomadaire</SelectItem>
+                      <SelectItem value="monthly">Mensuel</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  variant="default"
+                  className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed"
+                  disabled={
+                    !canModify ||
+                    !valid ||
+                    save.isPending ||
+                    (threshold === String(cycle.threshold_tokens) &&
+                      period === cycle.reset_period)
+                  }
+                  onClick={() =>
+                    save.mutate({
+                      scope: cycle.scope,
+                      threshold_tokens: Number(threshold),
+                      reset_period: period,
+                    })
+                  }
+                >
+                  Enregistrer
+                </Button>
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!canModify || reset.isPending}
+                  onClick={() => setPendingReset({ scope: cycle.scope })}
+                >
+                  Réinitialiser le cycle LLM + VLM
+                </Button>
+              </div>
+            </div>
+          )
+        })}
+        <div className="space-y-2">
+          <Label>Consommations individuelles (LLM + VLM)</Label>
+          <div className="max-h-72 divide-y overflow-y-auto rounded-md border">
+            {users.map((user) => (
               <div
-                key={u.user_id}
-                className="flex items-center justify-between gap-2 p-3 text-sm"
+                key={user.user_id}
+                className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
               >
-                <div className="min-w-0">
-                  <p className="truncate font-medium">
-                    {u.username || u.numero}{" "}
-                    <span className="font-normal text-muted-foreground">
-                      ({u.numero})
-                    </span>
+                <div>
+                  <p className="font-medium">
+                    {user.username || user.numero} ({user.numero}){" "}
+                    {user.role === "expert_v2" && (
+                      <Badge variant="outline">Expert V2</Badge>
+                    )}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {u.tokens_used.toLocaleString("fr-FR")} tokens ·{" "}
-                    {settings && u.tokens_used >= settings.threshold_tokens
-                      ? "Régression"
-                      : "Principal"}
+                    Total :{" "}
+                    {(user.total ?? user.chat + user.vision).toLocaleString(
+                      "fr-FR"
+                    )}{" "}
+                    tokens · LLM : {user.chat.toLocaleString("fr-FR")} · VLM :{" "}
+                    {user.vision.toLocaleString("fr-FR")}
                   </p>
                 </div>
                 <Button
-                  type="button"
                   size="sm"
                   variant="outline"
-                  disabled={!allowedWrite}
-                  onClick={() => setResetTarget(u.user_id)}
+                  disabled={user.role === "expert_v2" && role !== "expert_v2"}
+                  onClick={() =>
+                    setPendingReset({
+                      scope: user.role === "expert_v2" ? "expert_v2" : "global",
+                      user_id: user.user_id,
+                    })
+                  }
                 >
                   Réinitialiser
                 </Button>
               </div>
             ))}
+            {!users.length && (
+              <p className="p-3 text-sm text-muted-foreground">
+                Aucun utilisateur.
+              </p>
+            )}
           </div>
         </div>
-        {message && (
-          <p role="status" className="text-xs text-primary">
-            {message}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="text-xs text-destructive">
-            {error}
+        {feedback && (
+          <p role="status" className="text-sm">
+            {feedback}
           </p>
         )}
         <AlertDialog
-          open={resetTarget !== null}
+          open={pendingReset !== null}
           onOpenChange={(open) => {
-            if (!open) setResetTarget(null)
+            if (!open) setPendingReset(null)
           }}
         >
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Réinitialiser la consommation ?
+                Réinitialiser les compteurs LLM + VLM ?
               </AlertDialogTitle>
               <AlertDialogDescription>
-                Le compteur sera remis à zéro{" "}
-                {resetTarget === "all"
-                  ? "pour tous les utilisateurs"
-                  : "pour cet utilisateur"}
-                . L'historique de consommation restera conservé.
+                La réinitialisation de tous les comptes du périmètre ou d'Expert
+                V2 remet également les deux modèles principaux en service. Les
+                historiques restent conservés.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Annuler</AlertDialogCancel>
               <AlertDialogAction
-                className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90"
                 disabled={reset.isPending}
                 onClick={(e) => {
                   e.preventDefault()
-                  if (resetTarget !== null) reset.mutate(resetTarget)
+                  if (pendingReset) reset.mutate(pendingReset)
                 }}
               >
                 Confirmer
@@ -1823,7 +1878,7 @@ const ACCESS_GROUPS: AccessGroup[] = [
     items: [
       {
         id: "page:apercu",
-        label: "Aperçu",
+        label: "Recherche",
         roles: ["normal", "admin", "expert"],
       },
       {
@@ -2218,8 +2273,7 @@ export function AccesSection() {
 // (date / taille) et filtre par statut (orphelin ou lié à un texte). Un
 // document est "orphelin" quand aucune ligne `textes_documents` ne pointe
 // vers lui (donné par GET /documents/orphelins) — dans ce cas, il peut être
-// supprimé directement depuis cette liste. La colonne RAG permet d'inclure un
-// document dans la base de connaissance (POST /documents/{id}/rag-include).
+// supprimé directement depuis cette liste.
 
 type DocumentSortOption = "recent" | "ancien" | "taille_desc" | "taille_asc"
 type DocumentStatusFilter = "tous" | "orphelins" | "lies"
@@ -2254,10 +2308,6 @@ function DocumentsSection() {
   const [documentASupprimer, setDocumentASupprimer] =
     React.useState<DocumentType | null>(null)
 
-  // Document dont l'inclusion dans le RAG est en cours (indexation).
-  const [documentEnCoursInclusion, setDocumentEnCoursInclusion] =
-    React.useState<number | null>(null)
-
   const { data: documents = [], isLoading } = useQuery({
     queryKey: ["documents"],
     queryFn: fetchDocuments,
@@ -2267,22 +2317,6 @@ function DocumentsSection() {
     queryKey: ["documents-orphelins"],
     queryFn: fetchOrphanDocuments,
   })
-
-  // ── Statut RAG (bulk, un seul appel pour tous les documents) ──
-  const { data: ragStatus = [] } = useQuery({
-    queryKey: ["documents-rag-status"],
-    queryFn: fetchAllRagStatus,
-  })
-
-  const ragIncludedIds = React.useMemo(
-    () =>
-      new Set(
-        ragStatus
-          .filter((entry) => entry.inclus)
-          .map((entry) => entry.document_id)
-      ),
-    [ragStatus]
-  )
 
   const orphanIds = React.useMemo(
     () => new Set(orphanDocuments.map((doc) => doc.id)),
@@ -2296,15 +2330,6 @@ function DocumentsSection() {
       queryClient.invalidateQueries({ queryKey: ["documents-orphelins"] })
       setDocumentASupprimer(null)
     },
-  })
-
-  const includeRagMutation = useMutation({
-    mutationFn: (id: number) => includeDocumentInRag(id),
-    onMutate: (id) => setDocumentEnCoursInclusion(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["documents-rag-status"] })
-    },
-    onSettled: () => setDocumentEnCoursInclusion(null),
   })
 
   const documentsAffiches = React.useMemo(() => {
@@ -2399,17 +2424,6 @@ function DocumentsSection() {
           </AlertDescription>
         </Alert>
       )}
-      {includeRagMutation.isError && (
-        <Alert variant="destructive">
-          <WarningCircleIcon />
-          <AlertDescription>
-            {errorMessage(
-              includeRagMutation.error,
-              "Échec de l'inclusion du document dans le RAG."
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
 
       {/* ── Liste ── */}
       {isLoading ? (
@@ -2431,15 +2445,12 @@ function DocumentsSection() {
                 <TableHead className="hidden sm:table-cell">Taille</TableHead>
                 <TableHead className="hidden sm:table-cell">Date</TableHead>
                 <TableHead>Statut</TableHead>
-                <TableHead>RAG</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {documentsAffiches.map((doc: DocumentType) => {
                 const estOrphelin = orphanIds.has(doc.id)
-                const inclusDansRag = ragIncludedIds.has(doc.id)
-                const inclusionEnCours = documentEnCoursInclusion === doc.id
                 return (
                   <TableRow key={doc.id}>
                     <TableCell className="max-w-40 sm:max-w-64">
@@ -2461,28 +2472,6 @@ function DocumentsSection() {
                       <Badge variant={estOrphelin ? "outline" : "secondary"}>
                         {estOrphelin ? "Orphelin" : "Lié"}
                       </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {inclusDansRag ? (
-                        <Badge variant="secondary" className="gap-1">
-                          <CheckCircleIcon
-                            className="size-3.5 text-primary"
-                            weight="fill"
-                          />
-                          Inclus
-                        </Badge>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className={cn("h-7 px-2", OUTLINE_BUTTON_CLASS)}
-                          onClick={() => includeRagMutation.mutate(doc.id)}
-                          disabled={inclusionEnCours}
-                        >
-                          {inclusionEnCours ? "Indexation…" : "Inclure"}
-                        </Button>
-                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       {estOrphelin && (

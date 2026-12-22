@@ -25,6 +25,7 @@ export interface PageProgress {
   // Lexical une fois le fichier terminé (voir `getFullText` ci-dessous et
   // la bannière de validation dans document-section.tsx).
   text?: string
+  vlm_error?: string
 }
 
 export interface FileAnalysis {
@@ -56,6 +57,7 @@ interface SseEvent {
   // Texte Markdown extrait de la page — envoyé par le backend dans le
   // payload de l'event "page_done".
   text?: string
+  vlm_error?: string
   message?: string
 }
 
@@ -66,7 +68,8 @@ interface SseEvent {
 // en deux). Déclenchées manuellement (bouton "Générer suggestions", voir
 // mots-cles-resume-section.tsx), pas automatiquement à la fin de chaque
 // fichier.
-export type SuggestionStatus = "idle" | "loading" | "pending" | "resolved" | "error"
+export type SuggestionStatus =
+  "idle" | "loading" | "pending" | "resolved" | "error"
 
 // Suggestions de préremplissage pour informations-complementaires-section.tsx
 // et titre-classification-section.tsx, extraites par le backend depuis le
@@ -227,7 +230,8 @@ class AnalysisStore {
   analyzeFile(file: File) {
     const key = this.keyFor(file)
     const existing = this.state.get(key)
-    if (existing?.status === "queued" || existing?.status === "processing") return
+    if (existing?.status === "queued" || existing?.status === "processing")
+      return
     if (!existing || existing.status === "error") {
       this.state.set(key, {
         filename: file.name,
@@ -236,8 +240,7 @@ class AnalysisStore {
         insertion: "none",
       })
       this.emit()
-    }
-    else {
+    } else {
       existing.status = "queued"
       existing.pages = []
       existing.error = undefined
@@ -274,15 +277,18 @@ class AnalysisStore {
       const formData = new FormData()
       formData.append("file", file)
 
-      const res = await fetch(`${SERVER_URL}/qualites-documents/analyze-stream`, {
-        method: "POST",
-        body: formData,
-        signal: controller.signal,
-        // Même comportement que l'instance axios `api` (withCredentials:
-        // true) : le cookie access_token doit être envoyé, sinon la route
-        // (si protégée) répondrait 401 plutôt que de streamer.
-        credentials: "include",
-      })
+      const res = await fetch(
+        `${SERVER_URL}/qualites-documents/analyze-stream`,
+        {
+          method: "POST",
+          body: formData,
+          signal: controller.signal,
+          // Même comportement que l'instance axios `api` (withCredentials:
+          // true) : le cookie access_token doit être envoyé, sinon la route
+          // (si protégée) répondrait 401 plutôt que de streamer.
+          credentials: "include",
+        }
+      )
 
       if (generation !== this.generation) return
       if (!res.ok || !res.body) {
@@ -326,7 +332,8 @@ class AnalysisStore {
       if (finalEntry && finalEntry.status === "processing") {
         // Un flux coupé sans file_done ne doit jamais persister une qualité partielle.
         finalEntry.status = "error"
-        finalEntry.error = "Analyse interrompue avant la fin du document. Relancez l'analyse."
+        finalEntry.error =
+          "Analyse interrompue avant la fin du document. Relancez l'analyse."
         this.emit()
       }
     } catch (err) {
@@ -334,7 +341,8 @@ class AnalysisStore {
       const errorEntry = this.state.get(key)
       if (errorEntry) {
         errorEntry.status = "error"
-        errorEntry.error = err instanceof Error ? err.message : "Erreur inconnue"
+        errorEntry.error =
+          err instanceof Error ? err.message : "Erreur inconnue"
         this.emit()
       }
     } finally {
@@ -380,6 +388,7 @@ class AnalysisStore {
         p.entropy = evt.entropy
         p.brightness = evt.brightness
         p.text = evt.text
+        p.vlm_error = evt.vlm_error
         break
       }
       case "file_done": {
@@ -482,13 +491,26 @@ class AnalysisStore {
   getQualities(files: File[]): Array<Array<Record<string, number>>> {
     return files.map((file) => {
       const entry = this.state.get(this.keyFor(file))
-      if (entry?.status !== "done" || !entry.pages.length ||
-          entry.pages.some((page) => page.status !== "done")) return []
+      if (
+        entry?.status !== "done" ||
+        !entry.pages.length ||
+        entry.pages.some((page) => page.status !== "done")
+      )
+        return []
       return entry.pages.map((page) => {
         const metrics: Record<string, number> = { page: page.page }
-        for (const key of ["blur", "skew", "noise_score", "black_pixel_ratio", "entropy", "brightness", "score"] as const) {
+        for (const key of [
+          "blur",
+          "skew",
+          "noise_score",
+          "black_pixel_ratio",
+          "entropy",
+          "brightness",
+          "score",
+        ] as const) {
           const val = page[key]
-          if (typeof val === "number" && Number.isFinite(val)) metrics[key] = val
+          if (typeof val === "number" && Number.isFinite(val))
+            metrics[key] = val
         }
         return metrics
       })
@@ -516,7 +538,11 @@ class AnalysisStore {
       .filter(Boolean).length
     const keywordsCount = Math.max(5, Math.round(totalWords / 20))
 
-    this.combined = { ...this.combined, summaryStatus: "loading", keywordsStatus: "loading" }
+    this.combined = {
+      ...this.combined,
+      summaryStatus: "loading",
+      keywordsStatus: "loading",
+    }
     this.emitCombined()
 
     try {
@@ -549,7 +575,8 @@ class AnalysisStore {
         summary: data.summary ?? undefined,
         summaryStatus: data.summary?.trim() ? "pending" : "idle",
         keywords: data.keywords ?? undefined,
-        keywordsStatus: data.keywords && data.keywords.length > 0 ? "pending" : "idle",
+        keywordsStatus:
+          data.keywords && data.keywords.length > 0 ? "pending" : "idle",
       }
     } catch (err) {
       if (generation !== this.generation) return
@@ -606,15 +633,13 @@ class AnalysisStore {
       // effectivement présents dans la réponse — indépendamment l'une de
       // l'autre (voir adminMetadataStatus/titreMetadataStatus ci-dessus).
       const hasAdminSuggestion = Boolean(
-        data.numero ||
-          data.date_mise_en_vigueur ||
-          data.signataires?.length
+        data.numero || data.date_mise_en_vigueur || data.signataires?.length
       )
       const hasTitreSuggestion = Boolean(
         data.titre ||
-          data.categorie_nom ||
-          data.statut_nom ||
-          (data.theme_noms && data.theme_noms.length > 0)
+        data.categorie_nom ||
+        data.statut_nom ||
+        (data.theme_noms && data.theme_noms.length > 0)
       )
 
       this.combined = {
@@ -674,7 +699,9 @@ export const analysisStore = new AnalysisStore()
 
 export function useDocumentAnalysis() {
   const [state, setState] = useState<Map<string, FileAnalysis>>(new Map())
-  const [combined, setCombined] = useState<CombinedSuggestion>(idleCombinedSuggestion)
+  const [combined, setCombined] = useState<CombinedSuggestion>(
+    idleCombinedSuggestion
+  )
 
   useEffect(() => analysisStore.subscribe(setState), [])
   useEffect(() => analysisStore.subscribeCombined(setCombined), [])
@@ -694,12 +721,16 @@ export function useDocumentAnalysis() {
     // voir hasExtractableText dans CombinedSuggestion.
     hasExtractableText: combined.hasExtractableText,
     generateSummaryKeywords: () => analysisStore.generateSummaryKeywords(),
-    generateMetadataSuggestions: () => analysisStore.generateMetadataSuggestions(),
-    generateAllSuggestions: (fallbackText?: string) => analysisStore.generateAllSuggestions(fallbackText),
+    generateMetadataSuggestions: () =>
+      analysisStore.generateMetadataSuggestions(),
+    generateAllSuggestions: (fallbackText?: string) =>
+      analysisStore.generateAllSuggestions(fallbackText),
     resolveCombinedSummary: () => analysisStore.resolveCombinedSummary(),
     resolveCombinedKeywords: () => analysisStore.resolveCombinedKeywords(),
-    resolveCombinedAdminMetadata: () => analysisStore.resolveCombinedAdminMetadata(),
-    resolveCombinedTitreMetadata: () => analysisStore.resolveCombinedTitreMetadata(),
+    resolveCombinedAdminMetadata: () =>
+      analysisStore.resolveCombinedAdminMetadata(),
+    resolveCombinedTitreMetadata: () =>
+      analysisStore.resolveCombinedTitreMetadata(),
   }
 }
 // Accessible au formulaire de publication sans créer un second hook React.

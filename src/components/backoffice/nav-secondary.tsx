@@ -29,7 +29,15 @@ export function NavSecondary({
       <SidebarGroupContent>
         <SidebarMenu>
           {items
-            .filter((item) => (canAccess("settings:apparence") || canAccess("settings:documents") || canAccess("settings:prompt") || canAccess("settings:env") || canAccess("settings:quota") || canAccess("settings:acces")))
+            .filter(
+              (item) =>
+                canAccess("settings:apparence") ||
+                canAccess("settings:documents") ||
+                canAccess("settings:prompt") ||
+                canAccess("settings:env") ||
+                canAccess("settings:quota") ||
+                canAccess("settings:acces")
+            )
             .map((item) => (
               <SidebarMenuItem key={item.title}>
                 <SidebarMenuButton

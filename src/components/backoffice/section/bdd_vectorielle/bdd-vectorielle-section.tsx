@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import api from "@/api/client"
+import { modelesApi, type ReindexStatus } from "@/api/modeles"
 import { ReindexSection } from "./reindex-section"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"

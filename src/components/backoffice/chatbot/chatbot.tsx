@@ -260,18 +260,18 @@ function ChatPanel({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="relative flex w-full items-start gap-3 overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-primary/[0.04] to-background px-3.5 py-3 text-xs text-muted-foreground shadow-sm sm:px-4"
+                  className="flex w-full items-center gap-3 rounded-xl border border-l-4 border-primary/30 border-l-primary bg-primary/[0.07] px-4 py-3.5 text-sm text-foreground shadow-sm"
                 >
-                  {/* <span
-                    aria-hidden="true"
-                    className="absolute inset-y-0 left-0 w-0.5 bg-primary/60"
-                  /> */}
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
-                    <Info aria-hidden="true" className="size-3.5" />
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                    <Info aria-hidden="true" className="size-4" />
                   </span>
-                  <p className="min-w-0 self-center leading-relaxed">
-                    <span className="font-semibold text-foreground">Modèle standard actif.</span>{" "}
-                    Pour accéder à des modèles plus performants, veuillez souscrire un abonnement.
+                  <p className="min-w-0 leading-relaxed">
+                    <span className="block text-sm font-bold tracking-tight">
+                      Modèle standard actif
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      L'assistant utilise actuellement le modèle standard.
+                    </span>
                   </p>
                 </div>
               )}
@@ -317,7 +317,10 @@ export const Chatbot = () => {
     },
   })
 
-  const { data: quota } = useQuery({ queryKey: ["llm-quota-me"], queryFn: llmQuotaApi.me })
+  const { data: quota } = useQuery({
+    queryKey: ["llm-quota-me"],
+    queryFn: llmQuotaApi.me,
+  })
   const totalTokensUsed = quota?.tokens_used ?? 0
 
   const handleNew = (): void => {

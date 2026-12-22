@@ -20,7 +20,17 @@ export const useChatbotIconStore = create<ChatbotIconState>()(
     }),
     {
       name: "texdou-chatbot-icon",
-      version: 1,
+      version: 2,
+      migrate: (persistedState, version) => {
+        const stored = (persistedState as Partial<ChatbotIconState> | null) ?? null
+        if (version < 2) {
+          return {
+            ...stored,
+            iconVariant: DEFAULT_CHATBOT_ICON,
+          }
+        }
+        return stored as ChatbotIconState
+      },
       merge: (persisted, current) => {
         const stored = persisted as Partial<ChatbotIconState> | null
         return {
